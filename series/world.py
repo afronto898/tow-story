@@ -5,6 +5,7 @@ from math import sin, pi
 from pathlib import Path
 import numpy as np
 import trimesh
+from . import decor
 from . import graphics as g, locations
 
 
@@ -72,6 +73,7 @@ def stage(scene, door, props):
                 crate(s * (3 + j * 2.1), -1)
     else:
         g.home(door, scene == "bedroom")
+    decor.decorate(g, scene)
     for prop in props:
         m = (
             g.T(*prop["xyz"])

@@ -199,7 +199,7 @@ def plan(text, cast, previous=None):
             raise ValueError(pose)
         if opts.get("door", "closed") not in ("open", "close", "closed", "opened"):
             raise ValueError("door")
-        if opts.get("camera", "auto") not in ("auto", "wide", "close", "track"):
+        if opts.get("camera", "auto") not in ("auto", "wide", "close", "track", "pan"):
             raise ValueError("camera")
         if opts.get("sound", "") not in ("", "knock", "phone", "slam"):
             raise ValueError("sound")

@@ -9,6 +9,7 @@ from .kinematics import blink_amount, travel, stabilized_camera, door_pose
 
 
 def frame(b, person, j, start, idx, props):
+    from . import decor
     from . import graphics as g, world
 
     g.t = t = (start + j) / FPS
@@ -39,7 +40,9 @@ def frame(b, person, j, start, idx, props):
         yaw = 3.14159265
     hcam = stabilized_camera(u)
     h = person["height"]
-    if pose == "sleep":
+    if camera == "pan":
+        decor.panorama(g, b["scene"], hcam)
+    elif pose == "sleep":
         g.cam(0.8, 2.15, 8, 0.04, 0, 0.81)
     elif camera == "close":
         g.cam(

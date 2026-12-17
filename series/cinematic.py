@@ -2,6 +2,7 @@
 
 from math import pi, sin, cos, exp
 from PIL import ImageDraw
+from . import decor
 from . import graphics as g, world, locations, optics
 from .motion import smooth, gaze
 from .behavior import roll, fragments
@@ -58,6 +59,7 @@ def shoot(b, cast, s, n, j, idx, sets):
     if act == "car":
         g.cam(3.55, 2.16, 9, -0.72, -1, 0.16)
         g.road(h * 1.32)
+        decor.decorate(g, "street")
         hero(1.47, 1, 0.91, "worried", "reach")
     elif act == "chase":
         z = -4 + 6 * travel(u)
@@ -72,6 +74,7 @@ def shoot(b, cast, s, n, j, idx, sets):
         focus = 18
         g.cam(0, 3.85, 19 - 3 * h, 0.12, -8, 0.02, 0.012)
         g.road()
+        decor.decorate(g, "street")
         for model, (x, z, a) in zip(("dad", "gary", "dex"), s["path"][n - s["start"]]):
             g.kid(model, x, "evil", "dead", a, z, head=-0.25 * (1 - h))
     elif act == "can":
@@ -173,16 +176,19 @@ def shoot(b, cast, s, n, j, idx, sets):
                 else 6.85 - 0.72 * h if s["camera"] == "close" else 10.84
             )
         )
-        focus = d
-        g.cam(
-            0,
-            4.31 if act in ("listen", "reveal", "call") else 3.56,
-            d,
-            0.23 * sin(idx + 0.94 * u),
-            0,
-            0.02,
-            0.012 if act == "reveal" else 0,
-        )
+        if s["camera"] == "pan":
+            focus = decor.panorama(g, b["scene"], h)
+        else:
+            focus = d
+            g.cam(
+                0,
+                4.31 if act in ("listen", "reveal", "call") else 3.56,
+                d,
+                0.23 * sin(idx + 0.94 * u),
+                0,
+                0.02,
+                0.012 if act == "reveal" else 0,
+            )
         stage()
         hero(
             yaw=0,

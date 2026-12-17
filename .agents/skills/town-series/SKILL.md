@@ -22,3 +22,5 @@ Only switch to production when the user requests it. Confirm the approved script
 Use --cinema --simulate for action narration. Review the route, actor spacing, camera, clues, timing and shot list. For production requested by the user, pass --cinema with the selected audio source. Inspect quality.json, captions, representative frames and dialogue. See series/README.md for supported action vocabulary and limits.
 
 For 6.5 flat-ground runs, leave joint angles automatic to preserve foot planting. For a door interaction choose pose=reach and door=open or close, leaving the reaching elbow automatic. See series/README.md for waist, wrist and ankle overrides. Validate transforms with series.test_kinematics.
+
+For 6.6 use [scene=bedroom camera=pan] for a solo establishing line. Keep scripted cinematic action cameras for stunts. Run series.test_decor after changing set dressing.

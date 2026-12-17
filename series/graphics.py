@@ -2,6 +2,7 @@ import moderngl as gl, numpy as np, trimesh, json
 from math import sin, cos, pi
 from PIL import Image, ImageDraw, ImageFont
 from functools import lru_cache
+from .motion import gait
 
 W, H = 720, 1280
 g = gl.create_standalone_context(backend="egl")
@@ -58,19 +59,31 @@ cube, ball = [
 @lru_cache(None)
 def tex(path):
     if isinstance(path, tuple):
-        face, mouth, blink = path
+        face, mouth, blink, eyes = path
 
         def face_image(n):
             return Image.open("assets/generated/faces/" + n + ".png").convert("RGBA")
 
         im = face_image(face)
         w, h = im.size
+        if eyes and not blink:
+            # Shift the eye region within the face atlas.
+            rect=(int(.1*w),int(.31*h),int(.9*w),int(.608*h))
+            region=im.crop(rect)
+            im.paste((0,0,0,0),rect)
+            im.paste(region,(rect[0]+round(eyes*w*.023),rect[1]))
         if blink:
             rect = (0, int(0.3 * h), w, int(0.59 * h))
             im.paste(face_image("sleep").crop(rect), rect)
         if mouth is not None:
             rect = (int(0.27 * w), int(0.61 * h), int(0.73 * w), int(0.95 * h))
-            im.paste(face_image(["neutral", "talk", "shock"][mouth]).crop(rect), rect)
+            patch=face_image(["neutral","talk","shock","talk","talk"][mouth]).crop(rect)
+            if mouth>=3:
+                pw,ph=patch.size
+                im.paste((0,0,0,0),rect)
+                patch=patch.resize((int(pw*(.69 if mouth==3 else 1.25)),int(ph*(1.22 if mouth==3 else .65))))
+                im.paste(patch,((w-patch.width)//2,round(.73*h-patch.height*.36)))
+            else:im.paste(patch,rect)
     else:
         im = Image.open(path).convert("RGBA") if path else Image.new("RGBA", (1, 1))
     t = g.texture(im.size, 4, im.tobytes())
@@ -162,28 +175,32 @@ def shadow(x, z, w):
 
 
 def kid(
-    name, x, face="happy", mode="", yaw=0, z=0, y=0, scale=1, mouth=None, blink=False
+    name, x, face="happy", mode="", yaw=0, z=0, y=0, scale=1, mouth=None, blink=False, head=0,eyes=0,breath=0,speed=1,lean=0,fall=0
 ):
     path, a = actor(name)
     q = sin(t * 14)
     b = sin(t * 6 + x)
     laugh = face in ("joy", "grin")
     run = mode == "run"
-    shadow(x, z, 3.65 * scale)
+    stride,lift,pitch=gait(t*14,speed if run else 0)
+    if run:q=stride
+    shadow(x,z,3.65*scale)
     root = (
         T(
             x,
             y
             + scale
             * (
-                3 + 0.06 * b + (0.32 * abs(q) if run else 0.14 * abs(q) if laugh else 0)
+                3 + (.06+.105*breath)*b + (lift if run else .14*abs(q) if laugh else 0)
             ),
             z,
         )
         @ R(1, pi + yaw + 0.045 * b)
+        @ R(0,-pitch-lean-breath*(.16+.07*b))
         @ R(2, 0.035 * b + (0.12 * q if laugh else 0))
         @ S(scale, scale, scale)
     )
+    if fall:root=T(x,.66+(3*scale-.66)*cos(fall),z)@R(1,pi+yaw)@R(0,fall)@S(scale,scale,scale)
     if mode == "sleep":
         root = T(0, 2.15, 0) @ R(0, 1.57) @ R(2, -1.57)
     if mode == "dead":
@@ -220,12 +237,12 @@ def kid(
         if k == "Head":
             rx = 0.11 * b + (0.19 * q if laugh else 0)
             rz = 0.1 * sin(t * 4)
-        m = root @ T(*v) @ R(2, rz) @ R(0, rx) @ T(*(np.array(h["center"]) - v))
+        m = root @ T(*v) @ R(1,head if k=="Head" else 0) @ R(2, rz) @ R(0, rx) @ T(*(np.array(h["center"]) - v))
         draw(
             h["geo"],
             m,
             "78af75" if mode == "dead" else h.get("color", "ffffff"),
-            (face, mouth, blink) if k == "Head" else path + h["texture"],
+            (face, mouth, blink,eyes) if k == "Head" else path + h["texture"],
         )
         if mode == "torch" and k == "Left Arm":
             from .world import flashlight

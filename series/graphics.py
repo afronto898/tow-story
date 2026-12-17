@@ -197,6 +197,7 @@ def kid(
             rz = s * 0.12
             if mode == "up" or mode == "wave" and s == 1:
                 rz = s * (2.22 + 0.3 * q)
+            if mode=="torch" and s==-1:rx=.45
             if mode == "point" and s == -1:
                 rz = 1.42
             if laugh and mode != "up":
@@ -225,6 +226,9 @@ def kid(
             "78af75" if mode == "dead" else h.get("color", "ffffff"),
             (face, mouth, blink) if k == "Head" else path + h["texture"],
         )
+        if mode == "torch" and k=="Left Arm":
+            from .world import flashlight
+            flashlight(m @ T(0,-.84,-.66) @ R(1,pi))
         if mode == "cell" and k == "Right Arm":
             box(m, 0, -1.14, -0.55, 0.79, 1.39, 0.15, "101823")
             box(m, 0, -1.14, -0.64, 0.67, 1.18, 0.05, "40cbe8")

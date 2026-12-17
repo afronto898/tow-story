@@ -1,0 +1,5 @@
+# Adapted from EP1 for regression testing
+[scene=home camera=close sound=knock] นนท์: ใครเคาะประตู
+[scene=school pose=cell sound=phone] มิน: พี่นนท์ หนูยังติดอยู่ที่โรงเรียน
+[scene=home pose=torch fx=flicker] นนท์: แล้วใครอยู่หน้าบ้านผม
+[scene=street cut=yes zombie=yes fx=rain pose=run] เจมส์: นนท์ หนีไป

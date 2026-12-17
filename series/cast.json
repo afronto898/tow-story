@@ -1,6 +1,6 @@
 {
  "นนท์":{"avatar":"red","pitch":1,"height":1},
- "มิน":{"avatar":"mia","pitch":1.15,"height":0.88},
+ "มิน":{"avatar":"mia","voice":"th-TH-PremwadeeNeural","pitch":1.15,"height":0.88},
  "เจมส์":{"avatar":"kai","pitch":0.92,"height":1},
  "ลุง":{"avatar":"dad","pitch":0.82,"height":1.06},
  "ชายชุดดำ":{"avatar":"principal","pitch":0.87,"height":1.08}

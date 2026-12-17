@@ -2,7 +2,7 @@
 
 from math import pi, sin, cos, exp
 from PIL import ImageDraw
-from . import decor
+from . import decor, lens
 from . import graphics as g, world, locations, optics
 from .motion import smooth, gaze
 from .behavior import roll, fragments
@@ -56,7 +56,11 @@ def shoot(b, cast, s, n, j, idx, sets):
         world.stage(b["scene"], opening * 1.43, sets.get(b["scene"], []))
 
     focus = 7
-    if act == "car":
+    if act == "sprint":
+        from .director import sprint_scene
+
+        focus = sprint_scene(b, person, j, t, sets.get(b["scene"], []))
+    elif act == "car":
         g.cam(3.55, 2.16, 9, -0.72, -1, 0.16)
         g.road(h * 1.32)
         decor.decorate(g, "street")
@@ -64,7 +68,12 @@ def shoot(b, cast, s, n, j, idx, sets):
     elif act == "chase":
         z = -4 + 6 * travel(u)
         focus = 11
-        g.cam(0, 3.35, 11.6 - 2 * h, 0.105 * sin(t * 3), z, 0.02, 0.019)
+        if s["camera"] in lens.PRESETS:
+            cam = lens.preset(s["camera"], -0.81, z, person["height"], h)
+            cam.apply(g)
+            focus = cam.distance
+        else:
+            g.cam(0, 3.35, 11.6 - 2 * h, 0.105 * sin(t * 3), z, 0.02, 0.019)
         stage()
         for model, (x, pz, a) in zip(("dad", "gary", "dex"), s["path"][n - s["start"]]):
             g.kid(model, x, "evil", "dead", a, pz)
@@ -176,7 +185,11 @@ def shoot(b, cast, s, n, j, idx, sets):
                 else 6.85 - 0.72 * h if s["camera"] == "close" else 10.84
             )
         )
-        if s["camera"] == "pan":
+        if s["camera"] in lens.PRESETS:
+            cam = lens.preset(s["camera"], 0, 0, person["height"], h)
+            cam.apply(g)
+            focus = cam.distance
+        elif s["camera"] == "pan":
             focus = decor.panorama(g, b["scene"], h)
         else:
             focus = d

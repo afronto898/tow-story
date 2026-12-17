@@ -54,6 +54,8 @@ def split_text(text):
 def camera_for(b, pose, index):
     if b.get("camera", "auto") != "auto":
         return b["camera"]
+    if pose == "sprint":
+        return "follow"
     if pose == "run":
         return "track"
     if (
@@ -123,7 +125,7 @@ def schedule(beats, cast, sets, *, recorded=False):
             if len(clusters(line.strip())) > 22:
                 warnings.append(f"Check caption width at shot {len(shots)}")
             if b.get("camera") == "close" and (
-                pose in ("torch", "reach", "run") or b["zombie"] == "yes"
+                pose in ("torch", "reach", "run", "sprint") or b["zombie"] == "yes"
             ):
                 warnings.append(
                     f"Close shot may hide prop or action at shot {len(shots)}"

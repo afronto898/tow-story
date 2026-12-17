@@ -16,12 +16,49 @@ uniform mat4 cam,m; uniform float jointSlope, distalSlope, distalY;
 in vec3 pos,n; in vec2 uv; out vec2 u; out vec3 N,P;
 void main(){u=uv;vec3 point=pos;if(abs(pos.y)<0.00001)point.y+=jointSlope*pos.z;if(abs(pos.y+distalY)<0.00001)point.y+=distalSlope*pos.z;P=(m*vec4(point,1)).xyz;N=transpose(inverse(mat3(m)))*n;gl_Position=cam*vec4(P,1);}""",
     fragment_shader="""#version 330
+uniform float actionLight,surface,alarm;uniform vec3 eyePoint,prize,steps[4];uniform vec2 heroPos,deadPos;
 uniform float exposure,haze,clock,cinema;uniform sampler2D tex;uniform vec3 col;in vec3 N,P;in vec2 u;out vec4 outc;
 void main(){vec3 a=normalize(N);vec4 tx=texture(tex,u);vec3 c=mix(col,tx.rgb,tx.a);
 float d=dot(a,normalize(vec3(-.55,.85,.5)));
 c*=.79+.14*a.y+.26*max(d,0.)+.08*max(0.,a.z);
 c+=vec3(.05,.06,.09)*(1.-max(0.,a.z));
 vec2 v=gl_FragCoord.xy/vec2(720,1280)-.5;
+if(actionLight>0.5){
+ vec3 nrm=normalize(N);
+ vec3 albedo=mix(col,tx.rgb,tx.a);
+ float edge=pow(1.-abs(dot(nrm,normalize(eyePoint-P))),3.);
+ float lit=max(dot(nrm,normalize(vec3(-.5,1.,.45))),0.);
+ float strip=pow(.5+.5*cos(P.x*.7854),3.);
+ vec3 base=vec3(.32,.41,.61)+lit*vec3(.42,.52,.59);
+ base+=vec3(.46,.18,.05)*max(0.,nrm.x+.24);
+ base+=vec3(.16,.20,.21)*max(0.,nrm.y);
+ if(surface<.5){
+   base*=.59+.25*strip;
+   base+=vec3(.54,.19,.035)*exp(-.25*abs(P.x+3.5)-.12*abs(P.y-6.))*alarm;
+   base+=vec3(.05,.16,.21)*smoothstep(4.,9.,P.y);
+ }else{
+   base+=vec3(.23,.12,.1);
+ }
+ c=albedo*base;
+ c+=vec3(.09,.18,.22)*edge*(.34+.7*max(0.,-nrm.x));
+ if(surface>1.5)c=albedo*1.23;
+ if(P.y<.025&&nrm.y>.92){
+   vec2 uv=P.xz;
+   float grid=abs(fract(uv.x*.4+.5)-.5);
+   float gap=min(grid,abs(fract(uv.y*.4+.5)-.5));
+   float pattern=.5+.5*cos(uv.y*55.+.7*sin(uv.x*14.));
+   c=vec3(.068,.116,.207)+vec3(.13,.26,.29)*strip*(.85+.15*pattern);
+   c+=vec3(.52,.093,.016)*exp(-.76*abs(uv.x+3.5))*alarm*(.84+.16*pattern);
+   c*=.52+.48*smoothstep(.0,.012,gap);
+   c*=1.-.7*exp(-dot(uv-heroPos,uv-heroPos)*.43);
+   c*=1.-.74*exp(-dot(uv-deadPos,uv-deadPos)*.48);
+   for(int j=0;j<4;j++){vec2 rel=uv-steps[j].xz;c*=1.-.83*exp(-dot(rel,rel)*3.5-steps[j].y*2.);}
+ }
+ if(surface<.5) c=mix(c,vec3(.094,.193,.31),.68*smoothstep(10.,34.,length(P-eyePoint)));
+ c+=vec3(.44,.24,.023)*exp(-3.0*length(P-prize))*max(.2,1.+.2*sin(clock*13.));
+ c*=1.035-.69*dot(v,v);
+ outc=vec4(c*exposure,1);return;
+}
 c*=vec3(.61,.74,.86)+.34*max(0.,-a.x)*vec3(1.,.81,.46);
 c+=vec3(.24,.08,.025)*max(0.,a.x)*smoothstep(-4.,3.,P.x);
 c=mix(c,vec3(.37,.52,.61),smoothstep(5.,30.,-P.z)*.9);

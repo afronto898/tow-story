@@ -86,6 +86,8 @@ def direct(beats, timeline):
             act = "mimic"
         elif b["who"] == "เจมส์" and prior == "radio":
             act = "transmit"
+        if b["pose"] == "sprint":
+            act = "sprint"
         b["action"] = act
         if "mouth" in b:
             b["mouth"] = visemes(b["text"], b["mouth"])
@@ -108,6 +110,14 @@ def direct(beats, timeline):
             "reveal": "push-in",
             "transmit": "radio",
         }.get(act, shot["camera"])
+        if shot["camera"] in ("follow", "low", "push") and act in (
+            "chase",
+            "listen",
+            "call",
+            "reaction",
+            "reveal",
+        ):
+            shot["lens"] = shot["camera"]
         if b.get("partner"):
             if act not in ("reaction", "call", "listen", "reveal"):
                 raise ValueError("partner requires dialogue")

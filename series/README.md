@@ -1,4 +1,4 @@
-# Town Series 6.6.0 สำหรับเตรียมซีรีส์ภาษาไทย
+# Town Series 6.7.0 สำหรับเตรียมซีรีส์ภาษาไทย
 
 ใช้จากโฟลเดอร์หลักของรีโป ระบบนี้แยกจาก make_video.py เดิม ใช้ Python 3.10 ขึ้นไป
 
@@ -20,8 +20,8 @@
 |---|---|
 | scene | home bedroom street school warehouse |
 | cut | yes เมื่อเปลี่ยนสถานที่ของคนเดิม |
-| camera | auto close wide track |
-| pose | run cell shield beckon point reach wave up dead torch sleep |
+| camera | auto close wide track pan low follow push |
+| pose | run sprint cell shield beckon point reach wave up dead torch sleep |
 | face | ชื่อไฟล์ใน assets/generated/faces โดยตัด .png ออก |
 | fx | none fog rain flicker |
 | sound | knock phone slam |
@@ -123,3 +123,39 @@ Linux พร้อม EGL OpenGL 3.3, FFmpeg พร้อม libx264, fonts-noto
 ปรับของประจำฉากใน series/decor.py โดยเว้นแนวกลางสำหรับนักแสดง
 ทดสอบด้วย python -m unittest series.test_decor ก่อนเพิ่มโมเดลเอง
 การตรวจนี้ครอบคลุมของตกแต่งมาตรฐานเท่านั้น
+
+## 6.7.0 การวิ่งและมุมกล้อง
+
+    [scene=school pose=sprint camera=low zombie=yes] นนท์: เร็วเข้า!
+    [scene=street cut=yes pose=sprint camera=follow] นนท์: ทางนี้!
+    [scene=street camera=push face=shock] นนท์: มันตามมาแล้ว
+
+คำสั่งใช้ได้กับบทปกติและโหมด cinema ใช้ประโยคสั้นประมาณ 1–2 วินาที
+เลือกทางวิ่งโล่งไว้กลางฉาก แต่ละช่วงพูดเริ่มเส้นทางใหม่ วิ่งได้ไกลสุด 12 หน่วย
+การวิ่งแบบ sprint ใช้ส่วนหัวของนักแสดง ชุดกีฬาแดง และข้อต่ออัตโนมัติ
+ใช้ run เมื่อต้องการชุดดั้งเดิมหรือกำหนดองศาข้อต่อเอง
+
+| กล้อง | ลักษณะภาพ |
+|---|---|
+| low | เริ่มที่มุมต่ำแล้วเงยตามนักแสดง |
+| follow | ตามตำแหน่งนักแสดงและค่อย ๆ เปลี่ยนมุมด้านข้าง |
+| push | เคลื่อนจากภาพเต็มตัวเข้าหาใบหน้า |
+
+ในโหมด cinema ใช้กล้องสามแบบนี้กับ sprint การวิ่งไล่ และช็อตตอบสนองเดี่ยว
+ช็อตคู่และแอ็กชันที่มีพร็อพเฉพาะยังใช้มุมที่กำหนดในตัวกำกับ
+
+### ตัวอย่างห้อง ๐๗
+
+    python -m unittest series.test_performance
+    python -m series.showreel output/room07
+
+รันจากรากรีโป เลือกโฟลเดอร์ใหม่ ต้องมี EGL, FFmpeg, OpenCV, SciPy และฟอนต์ Noto Sans Thai
+คำสั่งที่สองสร้างคลิปแนวตั้ง 720×1280 ที่ 60 fps ยาว 12 วินาที ภาพกลางช็อต เสียงประกอบและ quality.json
+ตัวอย่างนี้ใช้จังหวะที่ออกแบบไว้เฉพาะฉาก ไม่มีเสียงพูด ส่วนบทสนทนาปกติยังส่งออกที่ 24 fps
+
+- ปรับการวิ่งใน performance.sprint โดยกำหนดระยะสะสมกับจุดลงเท้าของแต่ละก้าวในหน่วยเดียวกัน
+- ใน stunt.py ระบุเวลาเป็นวินาที มุมร่างกายเป็นเรเดียน และวางเท้าบนพื้นราบ
+- กำหนดจุดหยิบด้วย Pose.reach แล้วตรวจตำแหน่งฝ่ามือด้วย Pose.hand ก่อนให้ของติดมือ
+- ใน lens.Camera ค่า width คือความกว้างภาพที่ระยะเป้าหมายและ fov คือมุมรับภาพแนวนอนเป็นองศา
+- ตรวจว่าจุดสำคัญอยู่ภายในกรอบด้วย Camera.project แล้วดูภาพตัวอย่างซ้ำเพื่อหาเสาที่บังกล้อง
+- ตัวอย่างใช้ท่ากระโดด การหยิบกุญแจ และจังหวะประตูเปิดที่เขียนไว้ใน stunt.py กับ corridor.py การพิมพ์คำเหล่านี้ในบททั่วไปยังไม่สร้างท่าเดียวกันอัตโนมัติ

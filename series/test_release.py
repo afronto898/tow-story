@@ -94,7 +94,7 @@ class Release(unittest.TestCase):
             )
             self.assertFalse(data["simulation"]["media_written"])
             self.assertIn("door", data["state"]["clues"])
-            self.assertEqual(data["version"], "6.6.0")
+            self.assertEqual(data["version"], "6.7.0")
 
     def test_mock_export(self):
         from . import director

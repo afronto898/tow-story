@@ -8,8 +8,51 @@ from .timeline import FPS, frame_order
 from .kinematics import blink_amount, travel, stabilized_camera, door_pose
 
 
+def sprint_scene(b, person, j, t, props):
+    """Run along a clear centre lane. Use beat time even across subtitle cuts."""
+    from . import graphics as g, world, lens, blockcast, decor
+    from .performance import sprint
+
+    h = person["height"]
+    u = j / max(1, len(b["mouth"]) - 1)
+    beat = u * min(5 / h, (len(b["mouth"]) - 1) / (0.30 * FPS))
+    step = 2.4
+    p = sprint(beat, step * beat, lambda n: step * n)
+    p.z = step * beat * h + (3 if b["scene"] == "bedroom" else 0)
+    p.scale = h
+    p.face = b["face"]
+    p.blink = blink_amount(t)
+    name = b["camera"]
+    progress = stabilized_camera(u)
+    if name == "pan":
+        focus = decor.panorama(g, b["scene"], progress)
+    else:
+        if name == "close":
+            name, progress = "push", 1
+        if name not in lens.PRESETS:
+            name = "follow"
+        cam = lens.preset(name, p.x, p.z, h, progress)
+        cam.apply(g)
+        focus = cam.distance
+    world.stage(b["scene"], 1.43 if b.get("door") == "opened" else 0, props)
+    if b["zombie"] == "yes":
+        foe = sprint(beat + 0.27, step * (beat + 0.27), lambda n: step * n)
+        foe.x = -1.76
+        foe.z = p.z - 3.5
+        foe.face = "evil"
+        foe.lean += 0.16
+        for arm in foe.arms.values():
+            arm.swing = 1.53 + 0.19 * sin(13 * t)
+            arm.flex = 0.43
+        g.shadow(foe.x, foe.z, 3.25)
+        blockcast.player(foe, t, True)
+    g.shadow(p.x, p.z, 3.25 * h)
+    blockcast.player(p, t, avatar=person["avatar"], mouth=b["mouth"][j])
+    return focus
+
+
 def frame(b, person, j, start, idx, props):
-    from . import decor
+    from . import decor, lens
     from . import graphics as g, world
 
     g.t = t = (start + j) / FPS
@@ -21,66 +64,75 @@ def frame(b, person, j, start, idx, props):
     )
     g.p["haze"].value = {"fog": 0.92, "rain": 0.63}.get(fx, 0.18)
     pose = b["pose"]
-    running = pose == "run"
-    infected = b["zombie"] == "yes"
-    camera = b["camera"]
-    x = -1 if infected else 0
-    z = 2 if b["scene"] == "bedroom" else 0
-    grip = None
-    yaw = 0
-    if running:
-        z += travel(u) * 3
-        yaw = 0
-    opening = {"open": travel(u), "close": 1 - travel(u), "opened": 1}.get(
-        b.get("door"), 0
-    )
-    if b.get("door") in ("open", "close") and pose == "reach":
-        x, z, side, target = door_pose(b["scene"], opening, person["height"])
-        grip = side, target
-        yaw = 3.14159265
-    hcam = stabilized_camera(u)
-    h = person["height"]
-    if camera == "pan":
-        decor.panorama(g, b["scene"], hcam)
-    elif pose == "sleep":
-        g.cam(0.8, 2.15, 8, 0.04, 0, 0.81)
-    elif camera == "close":
-        g.cam(
-            x, 4.05 * h, 6.9 - hcam, 0.28 if pose == "cell" else 0.22 * (-1) ** idx, z
-        )
+    if pose == "sprint":
+        sprint_scene(b, person, j, t, props)
     else:
-        g.cam(
-            x * 0.44,
-            3.1,
-            12.5 - hcam * 1.5 if infected else 10 - hcam,
-            0.19 * sin(t),
-            z,
-            0.04,
-            0.013 if running else 0,
+        running = pose == "run"
+        infected = b["zombie"] == "yes"
+        camera = b["camera"]
+        x = -1 if infected else 0
+        z = 2 if b["scene"] == "bedroom" else 0
+        grip = None
+        yaw = 0
+        if running:
+            z += travel(u) * 3
+            yaw = 0
+        opening = {"open": travel(u), "close": 1 - travel(u), "opened": 1}.get(
+            b.get("door"), 0
         )
-    world.stage(
-        b["scene"],
-        1.43 * opening,
-        props,
-    )
-    if infected:
-        g.kid("dad", 2.24, "evil", "dead", -0.35, -3 + 2.5 * u)
-    g.kid(
-        person["avatar"],
-        x,
-        b["face"],
-        pose,
-        yaw,
-        z,
-        scale=h,
-        mouth=b["mouth"][j],
-        blink=blink_amount(t, 0.58),
-        waist=0 if grip else 0.15 * sin(3 * t),
-        flex=b.get("flex"),
-        progress=u,
-        distance=3 if running else 0,
-        grip=grip,
-    )
+        if b.get("door") in ("open", "close") and pose == "reach":
+            x, z, side, target = door_pose(b["scene"], opening, person["height"])
+            grip = side, target
+            yaw = 3.14159265
+        hcam = stabilized_camera(u)
+        h = person["height"]
+        if camera in lens.PRESETS:
+            lens.preset(camera, x, z, h, hcam).apply(g)
+        elif camera == "pan":
+            decor.panorama(g, b["scene"], hcam)
+        elif pose == "sleep":
+            g.cam(0.8, 2.15, 8, 0.04, 0, 0.81)
+        elif camera == "close":
+            g.cam(
+                x,
+                4.05 * h,
+                6.9 - hcam,
+                0.28 if pose == "cell" else 0.22 * (-1) ** idx,
+                z,
+            )
+        else:
+            g.cam(
+                x * 0.44,
+                3.1,
+                12.5 - hcam * 1.5 if infected else 10 - hcam,
+                0.19 * sin(t),
+                z,
+                0.04,
+                0.013 if running else 0,
+            )
+        world.stage(
+            b["scene"],
+            1.43 * opening,
+            props,
+        )
+        if infected:
+            g.kid("dad", 2.24, "evil", "dead", -0.35, -3 + 2.5 * u)
+        g.kid(
+            person["avatar"],
+            x,
+            b["face"],
+            pose,
+            yaw,
+            z,
+            scale=h,
+            mouth=b["mouth"][j],
+            blink=blink_amount(t, 0.58),
+            waist=0 if grip else 0.15 * sin(3 * t),
+            flex=b.get("flex"),
+            progress=u,
+            distance=3 if running else 0,
+            grip=grip,
+        )
     im = Image.frombytes(
         "RGB", (720, 1280), g.f.read(components=3), "raw", "RGB", 0, -1
     )

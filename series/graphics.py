@@ -118,7 +118,7 @@ def rgb(c):
 def draw(obj, m, c, path=None):
     p["m"].write(m.T.astype("f4").tobytes())
     p["col"].value = rgb(c) if isinstance(c, str) else tuple(c)
-    tex(path).use()
+    (path if isinstance(path,gl.Texture) else tex(path)).use()
     obj.render()
 
 

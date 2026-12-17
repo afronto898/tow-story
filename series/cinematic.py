@@ -1,0 +1,182 @@
+"""Camera coverage for the Thai action director."""
+
+from math import pi, sin, cos, exp
+from PIL import ImageDraw
+from . import graphics as g, world, locations, optics
+from .motion import smooth, gaze
+from .behavior import roll, fragments
+from .timeline import FPS
+
+
+def shoot(b, cast, s, n, j, idx, sets):
+    g.t = t = n / FPS
+    u = (n - s["start"]) / max(1, s["end"] - s["start"] - 1)
+    h = smooth(u)
+    act = s["action"]
+    market = b["scene"] == "market"
+    rain = b["fx"] == "rain"
+    flash = (
+        0.6
+        if rain and n % 78 in (4, 5, 9)
+        else (
+            -0.51
+            if (act == "mimic" or b["fx"] == "flicker") and n % 27 in (1, 2, 6)
+            else 0
+        )
+    )
+    optics.begin(t, True, flash)
+    person = cast[b["who"]]
+    name = person["avatar"]
+    mouth = b["mouth"][j]
+
+    def hero(x=0, z=0, yaw=0, face=None, pose="", **kwargs):
+        g.kid(
+            name,
+            x,
+            face or b["face"],
+            pose,
+            yaw,
+            z,
+            scale=person["height"],
+            mouth=mouth,
+            blink=n % 73 < 3,
+            **kwargs
+        )
+
+    def stage(opening=0):
+        world.stage(b["scene"], opening * 1.43, sets.get(b["scene"], []))
+
+    focus = 7
+    if act == "car":
+        g.cam(3.55, 2.16, 9, -0.72, -1, 0.16)
+        g.road(h * 1.32)
+        hero(1.47, 1, 0.91, "worried", "reach")
+    elif act == "chase":
+        z = -4 + 6 * u
+        focus = 11
+        g.cam(0, 3.35, 11.6 - 2 * h, 0.105 * sin(t * 3), z, 0.02, 0.019)
+        stage()
+        for model, (x, pz, a) in zip(("dad", "gary", "dex"), s["path"][n - s["start"]]):
+            g.kid(model, x, "evil", "dead", a, pz)
+        body, head, eyes = gaze(u, -1)
+        hero(-0.81, z, body, "terror", "run", head=head, eyes=eyes, speed=1.05)
+    elif act == "turn":
+        focus = 18
+        g.cam(0, 3.85, 19 - 3 * h, 0.12, -8, 0.02, 0.012)
+        g.road()
+        for model, (x, z, a) in zip(("dad", "gary", "dex"), s["path"][n - s["start"]]):
+            g.kid(model, x, "evil", "dead", a, z, head=-0.25 * (1 - h))
+    elif act == "can":
+        x, angle = roll(u)
+        focus = 4
+        g.cam(x, 0.62, 4.24 - 0.62 * u, 0.28, 1.14, 0.1)
+        stage()
+        hero(0, 0, 0, "shock")
+        locations.tin(g, x, 1.15, angle)
+    elif act in ("radio", "transmit"):
+        focus = 5.6
+        g.cam(0, 3.7, 6.8 - h * 1.6, 0.38 - 0.5 * u, 0, 0.18, 0.005)
+        stage()
+        locations.counter(g, n % 7 < 4)
+    elif act == "establish":
+        focus = 13
+        g.cam(0, 3.97, 14.4 - h * 3, 0.12 - 0.24 * u, -4, 0.04)
+        stage(0.94)
+    elif act == "enter":
+        z = -5.8 + 6.5 * u
+        focus = 10
+        g.cam(0, 3, 10, 0.16, z, 0.05, 0.022)
+        stage(1)
+        hero(0, z, 0, "terror", "run", speed=1 - 0.56 * h)
+    elif act == "shut":
+        g.cam(0, 3.8, 9 - 0.85 * u, -0.12, -5)
+        stage(1 - smooth(u * 1.6))
+        hero(-1, -4.23, pi - 0.41, "shock", "reach")
+    elif act == "hide":
+        g.cam(1.45, 3.28, 8.72 - 1.2 * h, -0.28, 0, 0.22)
+        stage()
+        hero(1.58, 0, -0.53, "worried", lean=0.32, breath=0.93)
+    elif act == "mimic":
+        focus = 6
+        g.cam(2.02, 4.19, 7 - h, 0.02, -2)
+        stage()
+        g.kid(
+            name,
+            3.24 - 0.97 * h,
+            "evil",
+            "",
+            -0.6,
+            -2.45,
+            scale=person["height"],
+            mouth=mouth,
+        )
+    elif act == "break":
+        g.cam(0, 2, 10, 0)
+        stage()
+        for x, y, z in fragments(u):
+            g.box(g.I, x, y, z, 0.24, 0.4, 0.28, "ff9752", t * 5)
+    elif act == "fall":
+        g.cam(0, 2.18, 10, 0.69, 0, 0.4)
+        stage()
+        hero(fall=smooth(u * 1.45) * pi * 0.5)
+    elif b.get("partner"):
+        focus = 14
+        g.cam(0, 3.25, 14.8 - 0.7 * h, 0.12)
+        stage()
+        hero(-2, 0, 0.56, head=0.31, eyes=1)
+        friend = cast[b["partner"]]
+        g.kid(
+            friend["avatar"],
+            2,
+            "shock" if u > 0.55 else "neutral",
+            "",
+            -0.6,
+            head=-0.35,
+            eyes=-1,
+            scale=friend["height"],
+        )
+    else:
+        body, head, eyes = gaze(u, -1 if idx % 2 else 1)
+        d = (
+            5.67 - 1.54 * h
+            if act == "reveal"
+            else (
+                8.46 - 2 * h
+                if act == "listen"
+                else 6.85 - 0.72 * h if s["camera"] == "close" else 10.84
+            )
+        )
+        focus = d
+        g.cam(
+            0,
+            4.31 if d < 8 else 3.56,
+            d,
+            0.23 * sin(idx + 0.94 * u),
+            0,
+            0.02,
+            0.012 if act == "reveal" else 0,
+        )
+        stage()
+        hero(
+            yaw=body,
+            face=(
+                "terror"
+                if act == "reveal"
+                else "sus" if act in ("listen", "call") else b["face"]
+            ),
+            pose=b["pose"],
+            head=head,
+            eyes=eyes,
+            breath=0.6,
+        )
+    im = optics.finish(t, focus, rain or act == "turn", act in ("chase", "enter"), True)
+
+    def text(line, y, size, color):
+        layer = g.label(line, size, color)
+        im.paste(layer, (0, y), layer)
+
+    if b["text"]:
+        text(b["text"], 917, 54, "#ffdb8b" if act in ("transmit", "mimic") else "white")
+    if act == "transmit":
+        text("เจมส์   ทางวิทยุ", 831, 36, "#67eadd")
+    return im

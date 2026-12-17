@@ -1,7 +1,33 @@
 {
- "นนท์":{"avatar":"red","pitch":1,"height":1},
- "มิน":{"avatar":"mia","voice":"th-TH-PremwadeeNeural","pitch":1.15,"height":0.88},
- "เจมส์":{"avatar":"kai","pitch":0.92,"height":1},
- "ลุง":{"avatar":"dad","pitch":0.82,"height":1.06},
- "ชายชุดดำ":{"avatar":"principal","pitch":0.87,"height":1.08}
+  "นนท์": {
+    "avatar": "red",
+    "pitch": 1,
+    "height": 1
+  },
+  "มิน": {
+    "avatar": "mia",
+    "voice": "th-TH-PremwadeeNeural",
+    "pitch": 1.15,
+    "height": 0.88
+  },
+  "เจมส์": {
+    "avatar": "kai",
+    "pitch": 0.92,
+    "height": 1
+  },
+  "ลุง": {
+    "avatar": "dad",
+    "pitch": 0.82,
+    "height": 1.06
+  },
+  "ชายชุดดำ": {
+    "avatar": "principal",
+    "pitch": 0.87,
+    "height": 1.08
+  },
+  "เสียงปริศนา": {
+    "avatar": "red",
+    "pitch": 0.96,
+    "height": 1
+  }
 }

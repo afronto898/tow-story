@@ -22,11 +22,19 @@ def main():
     p.add_argument(
         "--simulate", action="store_true", help="Check the edit and export text only"
     )
+    p.add_argument(
+        "--cinema", action="store_true", help="Automatically stage plain Thai narration"
+    )
     args = p.parse_args()
     cast = load(args.cast)
     sets = load(args.sets) if args.sets else {}
     previous = load(args.previous) if args.previous else {}
-    beats, state = plan(args.script.read_text(encoding="utf-8-sig"), cast, previous)
+    text = args.script.read_text(encoding="utf-8-sig")
+    from .screenplay import adapt, direct
+
+    if args.cinema:
+        text = adapt(text, cast, previous)
+    beats, state = plan(text, cast, previous)
     validate(cast, sets)
     timeline = schedule(beats, cast, sets)
     data = dict(
@@ -37,6 +45,8 @@ def main():
         sets=sets,
         timeline=timeline,
     )
+    if args.cinema:
+        direct(beats, timeline)
     dest = args.output
 
     def save(name, value):
@@ -78,13 +88,24 @@ def main():
             raise FileNotFoundError(path)
         clips.append(audio.score(b, v))
     timeline = schedule(beats, cast, sets, recorded=True)
+    if args.cinema:
+        direct(beats, timeline)
     data["timeline"] = timeline
     save("plan.json", data)
     (dest / "captions.srt").write_text(subtitles(timeline), encoding="utf8")
-    audio.sf.write(dest / "audio.wav", np.concatenate(clips), audio.RATE)
+    track = np.concatenate(clips)
+    if args.cinema:
+        from .music import mix
+
+        track = mix(track, timeline)
+    audio.sf.write(dest / "audio.wav", track, audio.RATE)
     from .director import export
 
     export(dest, beats, cast, sets, timeline)
+    if args.cinema:
+        from .quality import verify
+
+        save("quality.json", verify(dest, timeline))
     save("state.json", state)
     print(dest / "episode.mp4")
 

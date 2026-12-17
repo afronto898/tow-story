@@ -130,7 +130,14 @@ def export(folder, beats, cast, sets, timeline):
                     else ""
                 ),
             )
-            im = frame(b, cast[b["who"]], n - start, start, i, sets.get(b["scene"], []))
+            if timeline.get("cinema"):
+                from .cinematic import shoot
+
+                im = shoot(b, cast, shot, n, n - start, i, sets)
+            else:
+                im = frame(
+                    b, cast[b["who"]], n - start, start, i, sets.get(b["scene"], [])
+                )
             if n == (shot["start"] + shot["end"]) // 2:
                 im.save(folder / f"shot-{i:03}.jpg", quality=90)
             proc.stdin.write(im.tobytes())

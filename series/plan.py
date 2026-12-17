@@ -5,7 +5,9 @@ from pathlib import Path
 from .acting import emotion, reaction
 
 SETS = {
-    "market":"ร้านสะดวกซื้อ","kitchen":"ห้องครัว","bathroom":"ห้องน้ำ",
+    "market": "ร้านสะดวกซื้อ",
+    "kitchen": "ห้องครัว",
+    "bathroom": "ห้องน้ำ",
     "school": "โรงเรียน",
     "street": "ถนน",
     "home": "บ้าน",
@@ -87,6 +89,7 @@ def plan(text, cast, previous=None):
                         "zombie",
                         "cut",
                         "sound",
+                        "partner",
                         "take",
                         "drop",
                         "mystery",
@@ -126,6 +129,14 @@ def plan(text, cast, previous=None):
             raise ValueError(f"Continuity: {who} moved to {scene}, specify cut=yes")
         state[who] = scene
         roster[who] = copy.deepcopy(cast[who])
+        if "partner" in opts:
+            partner = opts["partner"]
+            if partner not in cast or partner == who:
+                raise ValueError("Invalid scene partner")
+            if state.get(partner, scene) != scene and opts.get("cut") != "yes":
+                raise ValueError("Missing partner transition")
+            roster[partner] = copy.deepcopy(cast[partner])
+            state[partner] = scene
         if "take" in opts:
             item = opts["take"]
             if item in items:
@@ -146,9 +157,15 @@ def plan(text, cast, previous=None):
             if key not in clues:
                 raise ValueError(f"Unknown mystery {key}")
             del clues[key]
-        if "door" in opts and scene not in ("home", "bedroom","market","kitchen","bathroom"):
+        if "door" in opts and scene not in (
+            "home",
+            "bedroom",
+            "market",
+            "kitchen",
+            "bathroom",
+        ):
             raise ValueError("No hinged door in this set")
-        if scene in ("home", "bedroom","market","kitchen","bathroom"):
+        if scene in ("home", "bedroom", "market", "kitchen", "bathroom"):
             door = opts.setdefault("door", doors.get(scene, "closed"))
             doors[scene] = {"open": "opened", "close": "closed"}.get(door, door)
         face = opts.get("face", emotion(line))

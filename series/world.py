@@ -5,7 +5,7 @@ from math import sin, pi
 from pathlib import Path
 import numpy as np
 import trimesh
-from . import graphics as g,locations
+from . import graphics as g, locations
 
 
 @lru_cache(None)
@@ -13,30 +13,32 @@ def model(path):
     path = Path(path)
     if path.suffix.lower() not in (".glb", ".obj"):
         raise ValueError("Expected GLB or OBJ")
-    scene=trimesh.load_scene(path)
-    obj=scene.to_mesh()
+    scene = trimesh.load_scene(path)
+    obj = scene.to_mesh()
     if obj.is_empty or not np.isfinite(obj.vertices).all() or obj.extents.max() <= 0:
         raise ValueError("Invalid geometry")
     v = obj.vertices - obj.bounds.mean(axis=0)
     v[:, 1] -= v[:, 1].min()
-    parts=[]
+    parts = []
     for part in scene.dump():
-        if not isinstance(part,trimesh.Trimesh):continue
-        vis=part.visual
-        uv=getattr(vis,"uv",None)
-        mat=getattr(vis,"material",None)
-        image=getattr(mat,"baseColorTexture",None) or getattr(mat,"image",None)
-        texture=None
+        if not isinstance(part, trimesh.Trimesh):
+            continue
+        vis = part.visual
+        uv = getattr(vis, "uv", None)
+        mat = getattr(vis, "material", None)
+        image = getattr(mat, "baseColorTexture", None) or getattr(mat, "image", None)
+        texture = None
         if uv is not None and image is not None:
-            img=image.convert("RGBA").transpose(1)
-            texture=g.g.texture(img.size,4,img.tobytes())
+            img = image.convert("RGBA").transpose(1)
+            texture = g.g.texture(img.size, 4, img.tobytes())
             texture.build_mipmaps()
-        color=getattr(mat,"main_color",None)
-        color=None if color is None else tuple(np.asarray(color[:3])/255.)
-        points=(part.vertices-obj.bounds.mean(axis=0))/obj.extents.max()
-        points[:,1]+=obj.extents[1]/obj.extents.max()/2
-        parts.append((g.mesh(points,part.faces,uv),color,texture))
-    if not parts:raise ValueError(path)
+        color = getattr(mat, "main_color", None)
+        color = None if color is None else tuple(np.asarray(color[:3]) / 255.0)
+        points = (part.vertices - obj.bounds.mean(axis=0)) / obj.extents.max()
+        points[:, 1] += obj.extents[1] / obj.extents.max() / 2
+        parts.append((g.mesh(points, part.faces, uv), color, texture))
+    if not parts:
+        raise ValueError(path)
     return parts
 
 
@@ -55,8 +57,10 @@ def crate(x, z):
 
 
 def stage(scene, door, props):
-    if scene=="market":locations.market(g,door/1.43)
-    elif scene in ("kitchen","bathroom"):locations.room(g,scene)
+    if scene == "market":
+        locations.market(g, door / 1.43)
+    elif scene in ("kitchen", "bathroom"):
+        locations.room(g, scene)
     elif scene == "school":
         g.hall()
     elif scene == "street":
@@ -77,4 +81,5 @@ def stage(scene, door, props):
         if prop["model"] == "flashlight":
             flashlight(m)
         else:
-            for obj,color,tex in model(prop["model"]):g.draw(obj,m,prop.get("color",color or "b7c3d1"),tex)
+            for obj, color, tex in model(prop["model"]):
+                g.draw(obj, m, prop.get("color", color or "b7c3d1"), tex)

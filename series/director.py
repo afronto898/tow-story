@@ -3,11 +3,13 @@
 import subprocess
 from math import sin
 from PIL import Image, ImageDraw
-from . import graphics as g, world
-from .audio import FPS
+
+from .timeline import FPS, frame_order
 
 
 def frame(b, person, j, start, idx, props):
+    from . import graphics as g, world
+
     g.t = t = (start + j) / FPS
     u = j / max(1, len(b["mouth"]) - 1)
     fx = b["fx"]
@@ -19,19 +21,7 @@ def frame(b, person, j, start, idx, props):
     pose = b["pose"]
     running = pose == "run"
     infected = b["zombie"] == "yes"
-    camera = b.get("camera", "auto")
-    if camera == "auto":
-        camera = (
-            "track"
-            if running
-            else (
-                "wide"
-                if infected
-                or pose in ("sleep", "torch")
-                or b.get("door") in ("open", "close", "opened")
-                else "close"
-            )
-        )
+    camera = b["camera"]
     x = -1 if infected else 0
     z = 2 if b["scene"] == "bedroom" else 0
     if running:
@@ -84,11 +74,12 @@ def frame(b, person, j, start, idx, props):
         im.paste(layer, (0, y), layer)
 
     title(b["who"], 815, 38, "#ffc16a")
-    title(b["text"], 895, 55, "white")
+    if b["text"]:
+        title(b["text"], 895, 55, "white")
     return im
 
 
-def export(folder, beats, cast, sets):
+def export(folder, beats, cast, sets, timeline):
     video = folder / "episode.mp4"
     args = [
         "ffmpeg",
@@ -122,14 +113,26 @@ def export(folder, beats, cast, sets):
         "+faststart",
         str(video),
     ]
-    total = 0
     with subprocess.Popen(args, stdin=subprocess.PIPE) as proc:
-        for i, b in enumerate(beats):
-            for j in range(len(b["mouth"])):
-                im = frame(b, cast[b["who"]], j, total, i, sets.get(b["scene"], []))
-                if j == len(b["mouth"]) // 2:
-                    im.save(folder / f"shot-{i:03}.jpg", quality=90)
-                proc.stdin.write(im.tobytes())
-            total += len(b["mouth"])
+        last = -1
+        for i, n, shot in frame_order(timeline):
+            if shot["beat"] != last:
+                last = shot["beat"]
+                start = n
+            b = dict(
+                beats[last],
+                camera=shot["camera"],
+                pose=shot["pose"],
+                face=shot["face"],
+                text=(
+                    shot["caption"]
+                    if shot["caption_start"] <= n < shot["caption_end"]
+                    else ""
+                ),
+            )
+            im = frame(b, cast[b["who"]], n - start, start, i, sets.get(b["scene"], []))
+            if n == (shot["start"] + shot["end"]) // 2:
+                im.save(folder / f"shot-{i:03}.jpg", quality=90)
+            proc.stdin.write(im.tobytes())
     if proc.returncode:
         raise RuntimeError("Video export failed")

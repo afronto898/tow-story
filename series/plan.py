@@ -42,8 +42,28 @@ def plan(text, cast, previous=None):
     doors = dict(previous.get("doors", {}))
     clues = dict(previous.get("clues", {}))
     items = dict(previous.get("items", {}))
+    for name in [*state, *items.values()]:
+        if name not in roster:
+            raise ValueError(f"Unknown character in previous state: {name}")
+    if any(loc not in SETS for loc in state.values()):
+        raise ValueError("Invalid previous location")
     beats = []
-    for raw in text.splitlines():
+    # Split only at a known speaker label, never at a time like 09:30.
+    labels = "|".join(map(re.escape, sorted(cast, key=len, reverse=True)))
+
+    def dialogue():
+        for line in text.splitlines():
+            if line.lstrip().startswith("#"):
+                continue
+            prefix = re.match(r"^\s*\[[^\]]+\]\s*", line)
+            start = prefix.end() if prefix else 0
+            parts = re.split(
+                r"\s+(?=(?:" + labels + r")\s*[:：])", line[start:].strip()
+            )
+            yield line[:start] + parts[0]
+            yield from parts[1:]
+
+    for raw in dialogue():
         raw = raw.strip()
         if not raw or raw.startswith("#"):
             continue
@@ -82,6 +102,13 @@ def plan(text, cast, previous=None):
             if opts.get(flag, "no") not in ("yes", "no"):
                 raise ValueError(flag)
         who, sep, line = raw.replace("：", ":", 1).partition(":")
+        if (
+            sep
+            and who not in cast
+            and re.search(r"\d$", who)
+            and re.match(r"^\d", line)
+        ):
+            sep = ""
         if not sep:
             who, line = "นนท์", raw
         who = who.strip()
@@ -158,6 +185,8 @@ def plan(text, cast, previous=None):
                 scene=scene,
                 who=who,
                 text=line,
+                fixed_face="face" in opts,
+                fixed_pose="pose" in opts,
                 face=face,
                 pose=pose,
                 fx=fx,

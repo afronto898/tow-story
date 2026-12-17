@@ -6,7 +6,8 @@ from scipy.signal import resample
 from .acting import lips
 
 RATE = 24000
-FPS = 24
+from .timeline import FPS
+
 STEP = RATE // FPS
 
 
@@ -72,8 +73,12 @@ def score(beat, clip):
     if beat.get("sound") == "phone":
         a += 0.056 * np.sin(6.283 * 880 * x) * np.exp(-11 * (x % 0.18)) * (x < 0.54)
 
+    effects = {}
+
     def insert(start, key):
-        y = voice(Path("assets/sfx") / (key + ".wav"))
+        if key not in effects:
+            effects[key] = voice(Path("assets/sfx") / (key + ".wav"))
+        y = effects[key]
         i = int(start * RATE)
         region = a[i : i + len(y)]
         region += y[: len(region)] * 0.12 / max(0.05, abs(y).max())

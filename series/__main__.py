@@ -1,11 +1,16 @@
-import argparse, json, shutil
+import argparse
+import json
+import shutil
 from pathlib import Path
-from .checks import validate
+from . import __version__
+from .checks import validate, dependencies
 from .plan import plan, load
+from .timeline import schedule, subtitles, frame_order
 
 
 def main():
-    p = argparse.ArgumentParser(description="Thai episodic short film compiler")
+    p = argparse.ArgumentParser(description="Thai episodic production planner")
+    p.add_argument("--version", action="version", version=__version__)
     p.add_argument("script", type=Path)
     p.add_argument("output", type=Path, nargs="?")
     p.add_argument("--cast", default="series/cast.json")
@@ -14,35 +19,53 @@ def main():
     p.add_argument("--recordings", type=Path)
     p.add_argument("--tts", choices=["google", "edge"])
     p.add_argument("--plan-only", action="store_true")
+    p.add_argument(
+        "--simulate", action="store_true", help="Check the edit and export text only"
+    )
     args = p.parse_args()
     cast = load(args.cast)
     sets = load(args.sets) if args.sets else {}
-    beats, state = plan(
-        args.script.read_text(encoding="utf8"),
-        cast,
-        load(args.previous) if args.previous else None,
-    )
+    previous = load(args.previous) if args.previous else {}
+    beats, state = plan(args.script.read_text(encoding="utf-8-sig"), cast, previous)
     validate(cast, sets)
-    data = dict(beats=beats, state=state, sets=sets)
-    if args.plan_only or not (args.recordings or args.tts):
-        result = json.dumps(data, indent=2, ensure_ascii=False)
-        if args.output:
-            args.output.mkdir(parents=True, exist_ok=False)
-            for key, value in [("plan", data), ("state", state)]:
-                (args.output / f"{key}.json").write_text(
-                    json.dumps(value, indent=2, ensure_ascii=False), encoding="utf8"
-                )
+    timeline = schedule(beats, cast, sets)
+    data = dict(
+        assets=dependencies(timeline),
+        version=__version__,
+        beats=beats,
+        state=state,
+        sets=sets,
+        timeline=timeline,
+    )
+    dest = args.output
+
+    def save(name, value):
+        (dest / name).write_text(
+            json.dumps(value, indent=2, ensure_ascii=False), encoding="utf8"
+        )
+
+    if args.plan_only or args.simulate or not (args.recordings or args.tts):
+        if args.simulate:
+            data["simulation"] = dict(
+                frames_checked=sum(1 for _ in frame_order(timeline)),
+                media_written=False,
+            )
+        if dest:
+            dest.mkdir(parents=True, exist_ok=False)
+            save("plan.json", data)
+            save("state.json", state)
+            if args.simulate:
+                (dest / "draft.srt").write_text(subtitles(timeline), encoding="utf8")
         else:
-            print(result)
+            print(json.dumps(data, indent=2, ensure_ascii=False))
         return
-    if args.output is None:
+    if dest is None:
         p.error("Specify a fresh output directory")
     import numpy as np
     from . import audio
 
     if not shutil.which("ffmpeg"):
         p.error("Install FFmpeg")
-    dest = args.output
     dest.mkdir(parents=True, exist_ok=False)
     clips = []
     for i, b in enumerate(beats):
@@ -54,17 +77,14 @@ def main():
         else:
             raise FileNotFoundError(path)
         clips.append(audio.score(b, v))
-
-    def save(name, data):
-        (dest / name).write_text(
-            json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8"
-        )
-
-    save("plan.json", beats)
+    timeline = schedule(beats, cast, sets, recorded=True)
+    data["timeline"] = timeline
+    save("plan.json", data)
+    (dest / "captions.srt").write_text(subtitles(timeline), encoding="utf8")
     audio.sf.write(dest / "audio.wav", np.concatenate(clips), audio.RATE)
     from .director import export
 
-    export(dest, beats, cast, sets)
+    export(dest, beats, cast, sets, timeline)
     save("state.json", state)
     print(dest / "episode.mp4")
 

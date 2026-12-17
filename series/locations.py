@@ -1,5 +1,7 @@
 """World layout in studs. Neighbouring locations can be visited by route()."""
 
+from math import pi
+
 from collections import deque
 
 LINKS = {
@@ -67,6 +69,22 @@ def market(g, opening=0):
     B(I, 0, 7.62, -7, 14, 0.96, 0.53, "df4338")
     B(I, 0, 7.91, -6.7, 14, 0.17, 0.12, "ffc14a")
     B(I, 0, 4, -24, 80, 30, 1, "193145")
+    B(I, 0, -0.2, -16, 28, 0.32, 19, "274354")
+    for i in range(-3, 4):
+        B(I, i * 3, 4, -20, 2.96, 10, 2, "14283d")
+        for k in range(3):
+            B(
+                I,
+                i * 3,
+                2 + 2.45 * k,
+                -18.95,
+                1.74,
+                1.36,
+                0.15,
+                "ffb253" if (i + k) % 3 == 0 else "30516e",
+            )
+    B(I, -1.8, 2.97, -13, 0.16, 6, 0.16, "182931")
+    B(I, -1.8, 6, -13, 1.02, 0.45, 0.52, "ffbf57")
     shelves(g)
 
 
@@ -86,9 +104,9 @@ def counter(g, pulse):
 
 
 def tin(g, x, z, angle):
-    m = g.T(x, 0.345, z) @ g.R(0, angle)
+    m = g.T(x, 0.345, z) @ g.R(1, pi / 2) @ g.R(0, angle)
     for sign in [-1, 1]:
-        g.box(m, sign * 0.49, 0, 0, 0.12, 0.68, 0.68, "bcc9cb")
+        g.box(m, sign * 0.49, 0, 0, 0.09, 0.58, 0.58, "bcc9cb")
     for k in range(6):
         g.box(m @ g.R(0, k * 0.5236), 0, 0, 0, 0.95, 0.68, 0.18, "f14328")
         g.box(m @ g.R(0, k * 0.5236), 0.16, 0, 0, 0.24, 0.71, 0.18, "ffe6a9")

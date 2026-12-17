@@ -92,20 +92,31 @@ def shoot(b, cast, s, n, j, idx, sets):
         g.cam(0, 3.8, 9 - 0.85 * u, -0.12, -5)
         stage(1 - smooth(u * 1.6))
         hero(-1, -4.23, pi - 0.41, "shock", "reach")
+    elif act == "hide" and "หายใจ" in s["caption"]:
+        focus = 5
+        g.cam(1.53, 3.94, 5.21 - 0.45 * h, -0.23, 0, 0.02)
+        stage()
+        hero(1.58, 0, -0.19, "worried", lean=0.25, breath=1)
     elif act == "hide":
         g.cam(1.45, 3.28, 8.72 - 1.2 * h, -0.28, 0, 0.22)
         stage()
         hero(1.58, 0, -0.53, "worried", lean=0.32, breath=0.93)
+    elif act == "listen" and "ชั้น" in s["caption"]:
+        focus = 5
+        g.cam(2.96, 4, 7 - 1.45 * h, -0.05, -2)
+        stage()
+        g.kid("red", -0.7, "worried", "", 2.49, 1.1, head=0.48)
     elif act == "mimic":
         focus = 6
-        g.cam(2.02, 4.19, 7 - h, 0.02, -2)
+        g.cam(2.22, 4.36, 6.2 - h, 0.07, -2)
+        g.p["exposure"].value = 0.65
         stage()
         g.kid(
             name,
-            3.24 - 0.97 * h,
+            3.75 - 1.86 * h,
             "evil",
             "",
-            -0.6,
+            -0.22,
             -2.45,
             scale=person["height"],
             mouth=mouth,
@@ -130,15 +141,17 @@ def shoot(b, cast, s, n, j, idx, sets):
             2,
             "shock" if u > 0.55 else "neutral",
             "",
-            -0.6,
+            -0.22,
             head=-0.35,
             eyes=-1,
             scale=friend["height"],
         )
     else:
         body, head, eyes = gaze(u, -1 if idx % 2 else 1)
+        if act == "reveal":
+            body, head, eyes = 0.15 * (1 - h), -0.21 * (1 - h), 0
         d = (
-            5.67 - 1.54 * h
+            6.21 - 1.42 * h
             if act == "reveal"
             else (
                 8.46 - 2 * h
@@ -149,7 +162,7 @@ def shoot(b, cast, s, n, j, idx, sets):
         focus = d
         g.cam(
             0,
-            4.31 if d < 8 else 3.56,
+            4.31 if act in ("listen", "reveal", "call") else 3.56,
             d,
             0.23 * sin(idx + 0.94 * u),
             0,
@@ -164,11 +177,19 @@ def shoot(b, cast, s, n, j, idx, sets):
                 if act == "reveal"
                 else "sus" if act in ("listen", "call") else b["face"]
             ),
-            pose=b["pose"],
+            pose="" if act in ("call", "listen") else b["pose"],
             head=head,
             eyes=eyes,
             breath=0.6,
         )
+    if act == "mimic" or (act == "hide" and "หายใจ" not in s["caption"]):
+        x = 3.27 if act == "mimic" else 2.57
+        for k in range(5):
+            g.box(g.I, x, 1.15 * k + 1, 1.25, 1.16, 0.15, 1.2, "ecdaae")
+            g.box(
+                g.I, x, 1.15 * k + 1.54, 1.25, 0.87, 0.93, 0.9, locations.stock(1, k, 2)
+            )
+            g.box(g.I, x, 1.15 * k + 1.67, 1.72, 0.56, 0.25, 0.05, "fff9d6")
     im = optics.finish(t, focus, rain or act == "turn", act in ("chase", "enter"), True)
 
     def text(line, y, size, color):

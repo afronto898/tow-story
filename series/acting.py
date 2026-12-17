@@ -1,9 +1,9 @@
 """Frame-level speech envelope and reaction poses."""
 
-import numpy as np
-
 
 def lips(audio, rate, fps):
+    import numpy as np
+
     boundaries = np.arange(0, len(audio), rate / fps).astype(int)
     if not len(boundaries):
         return []

@@ -14,7 +14,7 @@ uniform mat4 cam,m;
 in vec3 pos,n; in vec2 uv; out vec2 u; out vec3 N,P;
 void main(){u=uv;P=(m*vec4(pos,1)).xyz;N=transpose(inverse(mat3(m)))*n;gl_Position=cam*vec4(P,1);}""",
     fragment_shader="""#version 330
-uniform sampler2D tex;uniform vec3 col;in vec3 N,P;in vec2 u;out vec4 outc;
+uniform float exposure,haze;uniform sampler2D tex;uniform vec3 col;in vec3 N,P;in vec2 u;out vec4 outc;
 void main(){vec3 a=normalize(N);vec4 tx=texture(tex,u);vec3 c=mix(col,tx.rgb,tx.a);
 float d=dot(a,normalize(vec3(-.55,.85,.5)));
 c*=.79+.14*a.y+.26*max(d,0.)+.08*max(0.,a.z);
@@ -23,7 +23,7 @@ vec2 v=gl_FragCoord.xy/vec2(720,1280)-.5;
 c*=vec3(.61,.74,.86)+.34*max(0.,-a.x)*vec3(1.,.81,.46);
 c+=vec3(.24,.08,.025)*max(0.,a.x)*smoothstep(-4.,3.,P.x);
 c=mix(c,vec3(.37,.52,.61),smoothstep(5.,30.,-P.z)*.9);
-outc=vec4(c*(1.07-dot(v,v)*.94),1);}""",
+c=mix(c,vec3(.54,.65,.72),haze*smoothstep(0.,16.,-P.z));outc=vec4(exposure*c*(1.07-dot(v,v)*.94),1);}""",
 )
 
 
@@ -197,7 +197,8 @@ def kid(
             rz = s * 0.12
             if mode == "up" or mode == "wave" and s == 1:
                 rz = s * (2.22 + 0.3 * q)
-            if mode=="torch" and s==-1:rx=.45
+            if mode == "torch" and s == -1:
+                rx = 1.13
             if mode == "point" and s == -1:
                 rz = 1.42
             if laugh and mode != "up":
@@ -209,7 +210,7 @@ def kid(
                 rx = 2.5
                 rz = -s * 0.45
             if mode == "cell" and s == 1:
-                rz = 2.95
+                rz = 2.62
                 rx = 0.12
             if mode == "dead" or mode == "reach":
                 rx = 1.5 + 0.12 * b
@@ -226,9 +227,10 @@ def kid(
             "78af75" if mode == "dead" else h.get("color", "ffffff"),
             (face, mouth, blink) if k == "Head" else path + h["texture"],
         )
-        if mode == "torch" and k=="Left Arm":
+        if mode == "torch" and k == "Left Arm":
             from .world import flashlight
-            flashlight(m @ T(0,-.84,-.66) @ R(1,pi))
+
+            flashlight(m @ T(0, -0.84, -0.52) @ R(0, -1.13) @ R(1, pi))
         if mode == "cell" and k == "Right Arm":
             box(m, 0, -1.14, -0.55, 0.79, 1.39, 0.15, "101823")
             box(m, 0, -1.14, -0.64, 0.67, 1.18, 0.05, "40cbe8")

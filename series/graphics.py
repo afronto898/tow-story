@@ -15,7 +15,7 @@ uniform mat4 cam,m;
 in vec3 pos,n; in vec2 uv; out vec2 u; out vec3 N,P;
 void main(){u=uv;P=(m*vec4(pos,1)).xyz;N=transpose(inverse(mat3(m)))*n;gl_Position=cam*vec4(P,1);}""",
     fragment_shader="""#version 330
-uniform float exposure,haze;uniform sampler2D tex;uniform vec3 col;in vec3 N,P;in vec2 u;out vec4 outc;
+uniform float exposure,haze,clock,cinema;uniform sampler2D tex;uniform vec3 col;in vec3 N,P;in vec2 u;out vec4 outc;
 void main(){vec3 a=normalize(N);vec4 tx=texture(tex,u);vec3 c=mix(col,tx.rgb,tx.a);
 float d=dot(a,normalize(vec3(-.55,.85,.5)));
 c*=.79+.14*a.y+.26*max(d,0.)+.08*max(0.,a.z);
@@ -24,7 +24,21 @@ vec2 v=gl_FragCoord.xy/vec2(720,1280)-.5;
 c*=vec3(.61,.74,.86)+.34*max(0.,-a.x)*vec3(1.,.81,.46);
 c+=vec3(.24,.08,.025)*max(0.,a.x)*smoothstep(-4.,3.,P.x);
 c=mix(c,vec3(.37,.52,.61),smoothstep(5.,30.,-P.z)*.9);
-c=mix(c,vec3(.54,.65,.72),haze*smoothstep(0.,16.,-P.z));outc=vec4(exposure*c*(1.07-dot(v,v)*.94),1);}""",
+c=mix(c,vec3(.54,.65,.72),haze*smoothstep(0.,16.,-P.z));
+if(cinema>0.5){
+ float beam=exp(-.27*abs(P.x+2.*sin(clock*.85)+.26*P.y));
+ c*=vec3(.84,.94,1.08);
+ c+=vec3(.16,.095,.025)*beam*max(0.,a.y+.5);
+ c+=vec3(.08,.17,.22)*pow(1.-abs(a.z),4.);
+ c+=vec3(.06,.12,.15)*beam*smoothstep(1.,17.,-P.z);
+ if(P.y<.04 && a.y>.92){
+   float dx=abs(P.x+.08*sin(42.*P.z+clock));
+   c*=.59;
+   c+=vec3(.18,.34,.47)*exp(-1.2*dx);
+   c+=vec3(.67,.22,.04)*exp(-2.*abs(dx-3.3))*(.7+.3*sin(P.z*62.));
+ }
+}
+outc=vec4(exposure*c*(1.07-dot(v,v)*.94),1);}""",
 )
 
 

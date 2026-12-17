@@ -40,6 +40,7 @@ def shoot(b, cast, s, n, j, idx, sets):
             scale=person["height"],
             mouth=mouth,
             blink=n % 73 < 3,
+            flex=b.get("flex"),
             **kwargs
         )
 

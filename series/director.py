@@ -58,6 +58,7 @@ def frame(b, person, j, start, idx, props):
         scale=h,
         mouth=b["mouth"][j],
         blink=(start + j) % 71 < 3,
+        flex=b.get("flex"),
     )
     im = Image.frombytes(
         "RGB", (720, 1280), g.f.read(components=3), "raw", "RGB", 0, -1

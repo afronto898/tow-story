@@ -14,6 +14,12 @@ SETS = {
     "warehouse": "โกดัง",
     "bedroom": "ห้องนอน",
 }
+FLEX = {
+    "elbow_l": "Left Arm",
+    "elbow_r": "Right Arm",
+    "knee_l": "Left Leg",
+    "knee_r": "Right Leg",
+}
 POSES = {
     "run",
     "cell",
@@ -90,6 +96,7 @@ def plan(text, cast, previous=None):
                         "cut",
                         "sound",
                         "partner",
+                        *FLEX,
                         "take",
                         "drop",
                         "mystery",
@@ -102,6 +109,11 @@ def plan(text, cast, previous=None):
             raw = raw[tag.end() :].strip()
         if raw.startswith("["):
             raise ValueError(raw)
+        flex = {part: float(opts.pop(key)) for key, part in FLEX.items() if key in opts}
+        if any(not 0 <= v <= 105 for v in flex.values()):
+            raise ValueError("Joint flexion must be 0..105 degrees")
+        if flex:
+            opts["flex"] = flex
         for flag in ("cut", "zombie"):
             if opts.get(flag, "no") not in ("yes", "no"):
                 raise ValueError(flag)

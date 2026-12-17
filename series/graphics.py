@@ -3,6 +3,7 @@ from math import sin, cos, pi
 from PIL import Image, ImageDraw, ImageFont
 from functools import lru_cache
 from .motion import gait
+from . import joints
 
 W, H = 720, 1280
 g = gl.create_standalone_context(backend="egl")
@@ -11,9 +12,9 @@ f.use()
 g.enable(gl.DEPTH_TEST)
 p = g.program(
     vertex_shader="""#version 330
-uniform mat4 cam,m;
+uniform mat4 cam,m; uniform float jointSlope;
 in vec3 pos,n; in vec2 uv; out vec2 u; out vec3 N,P;
-void main(){u=uv;P=(m*vec4(pos,1)).xyz;N=transpose(inverse(mat3(m)))*n;gl_Position=cam*vec4(P,1);}""",
+void main(){u=uv;vec3 point=pos;if(abs(pos.y)<0.00001)point.y+=jointSlope*pos.z;P=(m*vec4(point,1)).xyz;N=transpose(inverse(mat3(m)))*n;gl_Position=cam*vec4(P,1);}""",
     fragment_shader="""#version 330
 uniform float exposure,haze,clock,cinema;uniform sampler2D tex;uniform vec3 col;in vec3 N,P;in vec2 u;out vec4 outc;
 void main(){vec3 a=normalize(N);vec4 tx=texture(tex,u);vec3 c=mix(col,tx.rgb,tx.a);
@@ -192,6 +193,9 @@ def actor(name):
     a = json.load(open(path + "avatar.json"))
     for b in list(a["parts"].values()) + a["accessories"]:
         b["geo"] = mesh(b["verts"], b["faces"], b["uvs"])
+    for key, part in a["parts"].items():
+        if key.endswith(("Arm", "Leg")):
+            part["segments"] = [mesh(*joints.split(part, side)) for side in (1, -1)]
     return path, a
 
 
@@ -216,6 +220,7 @@ def kid(
     speed=1,
     lean=0,
     fall=0,
+    flex=None,
 ):
     path, a = actor(name)
     q = sin(t * 14)
@@ -264,7 +269,7 @@ def kid(
             if mode == "up" or mode == "wave" and s == 1:
                 rz = s * (2.22 + 0.3 * q)
             if mode == "torch" and s == -1:
-                rx = 1.13
+                rx = 0.01
             if mode == "point" and s == -1:
                 rz = 1.42
             if laugh and mode != "up":
@@ -276,8 +281,8 @@ def kid(
                 rx = 2.5
                 rz = -s * 0.45
             if mode == "cell" and s == 1:
-                rz = 2.62
-                rx = 0.12
+                rz = 0.14
+                rx = 0.73
             if mode == "dead" or mode == "reach":
                 rx = 1.5 + 0.12 * b
                 rz = 0.04 * s
@@ -286,6 +291,17 @@ def kid(
         if k == "Head":
             rx = 0.11 * b + (0.19 * q if laugh else 0)
             rz = 0.1 * sin(t * 4)
+        bend = 0
+        if "segments" in h:
+            bend = joints.angles(
+                k, mode, t * (14 if run else 6), speed, breath, (flex or {}).get(k)
+            )
+            if "Leg" in k:
+                rx -= bend * 0.54
+            elif run:
+                rx = 0.78 * rx - 0.38 * bend
+            elif mode in ("shield", "reach", "beckon", "dead"):
+                rx -= bend * 0.61
         m = (
             root
             @ T(*v)
@@ -294,19 +310,28 @@ def kid(
             @ R(0, rx)
             @ T(*(np.array(h["center"]) - v))
         )
-        draw(
-            h["geo"],
-            m,
-            "78af75" if mode == "dead" else h.get("color", "ffffff"),
-            (face, mouth, blink, eyes) if k == "Head" else path + h["texture"],
-        )
+        color = "78af75" if mode == "dead" else h.get("color", "ffffff")
+        texture = (face, mouth, blink, eyes) if k == "Head" else path + h["texture"]
+        if bend:
+            upper, lower = h["segments"]
+            try:
+                p["jointSlope"].value = -joints.seam(bend)
+                draw(upper, m, color, texture)
+                m = m @ R(0, bend)
+                p["jointSlope"].value = joints.seam(bend)
+                draw(lower, m, color, texture)
+            finally:
+                p["jointSlope"].value = 0
+        else:
+            draw(h["geo"], m, color, texture)
         if mode == "torch" and k == "Left Arm":
             from .world import flashlight
 
             flashlight(m @ T(0, -0.84, -0.52) @ R(0, -1.13) @ R(1, pi))
         if mode == "cell" and k == "Right Arm":
-            box(m, 0, -1.14, -0.55, 0.79, 1.39, 0.15, "101823")
-            box(m, 0, -1.14, -0.64, 0.67, 1.18, 0.05, "40cbe8")
+            phone = m @ T(-0.38, -1.22, 0) @ R(0, -rx - bend)
+            box(phone, 0, 0, 0, 0.65, 1.26, 0.16, "101823")
+            box(phone, 0, 0, -0.09, 0.54, 1.09, 0.05, "40cbe8")
         if mode == "dead" and k == "Head":
             for sign in [-1, 1]:
                 orb(m, 0.29 * sign, 0, -0.62, 0.23, 0.16, 0.1, "ff382c")

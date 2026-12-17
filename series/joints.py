@@ -4,7 +4,7 @@ from math import sin, cos, tan, radians
 import numpy as np
 
 
-def split(part, side):
+def split(part, side, plane=0.0):
     src = np.column_stack((part["verts"], part["uvs"]))
     rows = []
     faces = []
@@ -12,11 +12,11 @@ def split(part, side):
         poly = []
         for i, b in enumerate(tri):
             a = tri[i - 1]
-            if a[1] * b[1] < 0:
-                v = a + (b - a) * (a[1] / (a[1] - b[1]))
-                v[1] = 0
+            if (a[1] - plane) * (b[1] - plane) < 0:
+                v = a + (b - a) * ((a[1] - plane) / (a[1] - b[1]))
+                v[1] = plane
                 poly.append(v)
-            if b[1] * side >= 0:
+            if (b[1] - plane) * side >= 0:
                 poly.append(b)
         if len(poly) < 3:
             continue
@@ -75,3 +75,11 @@ def angles(part, mode, phase, speed, breath, override=None):
 def seam(angle):
     # Intersection of both slab surfaces on the angle bisector.
     return tan(angle / 2)
+
+
+def segments(part):
+    from .kinematics import DISTAL
+
+    v, f, uv = split(part, -1)
+    lower = dict(verts=v, faces=f, uvs=uv)
+    return split(part, 1), split(lower, 1, -DISTAL), split(lower, -1, -DISTAL)

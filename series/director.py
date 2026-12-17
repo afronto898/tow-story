@@ -5,6 +5,7 @@ from math import sin
 from PIL import Image, ImageDraw
 
 from .timeline import FPS, frame_order
+from .kinematics import blink_amount, travel, stabilized_camera, door_pose
 
 
 def frame(b, person, j, start, idx, props):
@@ -24,18 +25,31 @@ def frame(b, person, j, start, idx, props):
     camera = b["camera"]
     x = -1 if infected else 0
     z = 2 if b["scene"] == "bedroom" else 0
+    grip = None
+    yaw = 0
     if running:
-        z += u * 3
+        z += travel(u) * 3
+        yaw = 0
+    opening = {"open": travel(u), "close": 1 - travel(u), "opened": 1}.get(
+        b.get("door"), 0
+    )
+    if b.get("door") in ("open", "close") and pose == "reach":
+        x, z, side, target = door_pose(b["scene"], opening, person["height"])
+        grip = side, target
+        yaw = 3.14159265
+    hcam = stabilized_camera(u)
     h = person["height"]
     if pose == "sleep":
         g.cam(0.8, 2.15, 8, 0.04, 0, 0.81)
     elif camera == "close":
-        g.cam(x, 4.05 * h, 6.9 - u, 0.28 if pose == "cell" else 0.22 * (-1) ** idx, z)
+        g.cam(
+            x, 4.05 * h, 6.9 - hcam, 0.28 if pose == "cell" else 0.22 * (-1) ** idx, z
+        )
     else:
         g.cam(
             x * 0.44,
             3.1,
-            12.5 - u * 1.5 if infected else 10 - u,
+            12.5 - hcam * 1.5 if infected else 10 - hcam,
             0.19 * sin(t),
             z,
             0.04,
@@ -43,7 +57,7 @@ def frame(b, person, j, start, idx, props):
         )
     world.stage(
         b["scene"],
-        1.43 * {"open": u, "close": 1 - u, "opened": 1}.get(b.get("door"), 0),
+        1.43 * opening,
         props,
     )
     if infected:
@@ -53,12 +67,16 @@ def frame(b, person, j, start, idx, props):
         x,
         b["face"],
         pose,
-        0.15 * sin(3 * t),
+        yaw,
         z,
         scale=h,
         mouth=b["mouth"][j],
-        blink=(start + j) % 71 < 3,
+        blink=blink_amount(t, 0.58),
+        waist=0 if grip else 0.15 * sin(3 * t),
         flex=b.get("flex"),
+        progress=u,
+        distance=3 if running else 0,
+        grip=grip,
     )
     im = Image.frombytes(
         "RGB", (720, 1280), g.f.read(components=3), "raw", "RGB", 0, -1

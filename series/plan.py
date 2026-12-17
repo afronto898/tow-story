@@ -14,6 +14,7 @@ SETS = {
     "warehouse": "โกดัง",
     "bedroom": "ห้องนอน",
 }
+TURN = {"waist": 45, "wrist_l": 45, "wrist_r": 45, "ankle_l": 30, "ankle_r": 30}
 FLEX = {
     "elbow_l": "Left Arm",
     "elbow_r": "Right Arm",
@@ -97,6 +98,7 @@ def plan(text, cast, previous=None):
                         "sound",
                         "partner",
                         *FLEX,
+                        *TURN,
                         "take",
                         "drop",
                         "mystery",
@@ -112,6 +114,12 @@ def plan(text, cast, previous=None):
         flex = {part: float(opts.pop(key)) for key, part in FLEX.items() if key in opts}
         if any(not 0 <= v <= 105 for v in flex.values()):
             raise ValueError("Joint flexion must be 0..105 degrees")
+        for key, limit in TURN.items():
+            if key in opts:
+                angle = float(opts.pop(key))
+                if not -limit <= angle <= limit:
+                    raise ValueError(f"{key}: expected +/-{limit} degrees")
+                flex[key] = angle
         if flex:
             opts["flex"] = flex
         for flag in ("cut", "zombie"):

@@ -2,8 +2,8 @@ import moderngl as gl, numpy as np, trimesh, json
 from math import sin, cos, pi
 from PIL import Image, ImageDraw, ImageFont
 from functools import lru_cache
-from .motion import gait
-from . import joints
+
+from . import joints, kinematics as ik
 
 W, H = 720, 1280
 g = gl.create_standalone_context(backend="egl")
@@ -12,9 +12,9 @@ f.use()
 g.enable(gl.DEPTH_TEST)
 p = g.program(
     vertex_shader="""#version 330
-uniform mat4 cam,m; uniform float jointSlope;
+uniform mat4 cam,m; uniform float jointSlope, distalSlope, distalY;
 in vec3 pos,n; in vec2 uv; out vec2 u; out vec3 N,P;
-void main(){u=uv;vec3 point=pos;if(abs(pos.y)<0.00001)point.y+=jointSlope*pos.z;P=(m*vec4(point,1)).xyz;N=transpose(inverse(mat3(m)))*n;gl_Position=cam*vec4(P,1);}""",
+void main(){u=uv;vec3 point=pos;if(abs(pos.y)<0.00001)point.y+=jointSlope*pos.z;if(abs(pos.y+distalY)<0.00001)point.y+=distalSlope*pos.z;P=(m*vec4(point,1)).xyz;N=transpose(inverse(mat3(m)))*n;gl_Position=cam*vec4(P,1);}""",
     fragment_shader="""#version 330
 uniform float exposure,haze,clock,cinema;uniform sampler2D tex;uniform vec3 col;in vec3 N,P;in vec2 u;out vec4 outc;
 void main(){vec3 a=normalize(N);vec4 tx=texture(tex,u);vec3 c=mix(col,tx.rgb,tx.a);
@@ -89,7 +89,12 @@ def tex(path):
             im.paste(region, (rect[0] + round(eyes * w * 0.023), rect[1]))
         if blink:
             rect = (0, int(0.3 * h), w, int(0.59 * h))
-            im.paste(face_image("sleep").crop(rect), rect)
+            im.paste(
+                Image.blend(
+                    im.crop(rect), face_image("sleep").crop(rect), float(blink)
+                ),
+                rect,
+            )
         if mouth is not None:
             rect = (int(0.27 * w), int(0.61 * h), int(0.73 * w), int(0.95 * h))
             patch = face_image(
@@ -190,12 +195,13 @@ def hall():
 @lru_cache(None)
 def actor(name):
     path = "assets/avatars_classic/" + name + "/"
-    a = json.load(open(path + "avatar.json"))
+    with open(path + "avatar.json", encoding="utf8") as stream:
+        a = json.load(stream)
     for b in list(a["parts"].values()) + a["accessories"]:
         b["geo"] = mesh(b["verts"], b["faces"], b["uvs"])
     for key, part in a["parts"].items():
         if key.endswith(("Arm", "Leg")):
-            part["segments"] = [mesh(*joints.split(part, side)) for side in (1, -1)]
+            part["segments"] = [mesh(*segment) for segment in joints.segments(part)]
     return path, a
 
 
@@ -221,33 +227,42 @@ def kid(
     lean=0,
     fall=0,
     flex=None,
+    progress=0.5,
+    distance=0.0,
+    grip=None,
+    waist=0.0,
 ):
     path, a = actor(name)
+    blink = round(float(blink) * 4) / 4
     q = sin(t * 14)
     b = sin(t * 6 + x)
     laugh = face in ("joy", "grin")
     run = mode == "run"
-    stride, lift, pitch = gait(t * 14, speed if run else 0)
+    pelvis, legs, phase, weight = ik.legs(distance / scale, progress, breath)
+    weight = weight if run else 0.0
     if run:
-        q = stride
+        q = sin(phase - pi / 2) * weight
+    pitch = 0.17 * weight
     shadow(x, z, 3.65 * scale)
+    hips = T(x, y + (1 + pelvis) * scale, z) @ R(1, pi + yaw) @ S(scale, scale, scale)
+    # Pivot at the belt so torso motion doesn't carry the legs.
+    twist = 0 if grip else waist + 0.1 * q * weight + 0.035 * b
+    if "waist" in (flex or {}):
+        twist = flex["waist"] * pi / 180
     root = (
-        T(
-            x,
-            y
-            + scale
-            * (
-                3
-                + (0.06 + 0.105 * breath) * b
-                + (lift if run else 0.14 * abs(q) if laugh else 0)
-            ),
-            z,
-        )
-        @ R(1, pi + yaw + 0.045 * b)
-        @ R(0, -pitch - lean - breath * (0.16 + 0.07 * b))
-        @ R(2, 0.035 * b + (0.12 * q if laugh else 0))
-        @ S(scale, scale, scale)
+        hips
+        @ T(0, -1, 0)
+        @ R(1, twist)
+        @ R(0, -pitch - lean - breath * (0.14 + 0.055 * b))
+        @ R(2, 0.025 * b + (0.12 * q if laugh else 0))
+        @ T(0, 1, 0)
     )
+    planted = not fall and mode not in ("dead", "sleep")
+    if grip is not None:
+        root = hips
+        side, target = grip
+        local = np.linalg.solve(root, np.array([*target, 1.0]))[:3]
+        swivel, reach = ik.arm(local - np.array([1.5 * side, ik.SHOULDER, 0]))
     if fall:
         root = (
             T(x, 0.66 + (3 * scale - 0.66) * cos(fall), z)
@@ -286,6 +301,10 @@ def kid(
             if mode == "dead" or mode == "reach":
                 rx = 1.5 + 0.12 * b
                 rz = 0.04 * s
+        if mode in ("wave", "beckon", "shield", "up", "point") and "Arm" in k:
+            blend = ik.transition(progress)
+            rx = 0.12 + (rx - 0.12) * blend
+            rz = s * 0.12 + (rz - s * 0.12) * blend
         if "Leg" in k:
             rx = -s * q if run else 0.38 * sin(t * 6) * s if mode == "dead" else 0
         if k == "Head":
@@ -294,12 +313,17 @@ def kid(
         bend = 0
         if "segments" in h:
             bend = joints.angles(
-                k, mode, t * (14 if run else 6), speed, breath, (flex or {}).get(k)
+                k,
+                mode,
+                phase if run else t * 6,
+                weight if run else speed,
+                breath,
+                (flex or {}).get(k),
             )
             if "Leg" in k:
                 rx -= bend * 0.54
             elif run:
-                rx = 0.78 * rx - 0.38 * bend
+                rx = 0.78 * rx - 0.38 * bend + (1 - weight) * 0.12
             elif mode in ("shield", "reach", "beckon", "dead"):
                 rx -= bend * 0.61
         m = (
@@ -310,18 +334,50 @@ def kid(
             @ R(0, rx)
             @ T(*(np.array(h["center"]) - v))
         )
+        distal = 0.0
+        if planted and "Leg" in k and k not in (flex or {}):
+            chain = legs[s]
+            bend = chain.hinge
+            distal = chain.tip
+            m = hips @ T(0.5 * s, -1, 0) @ R(0, chain.base) @ T(0, -1, 0)
+        if "Arm" in k:
+            if grip is not None and s == side and k not in (flex or {}):
+                bend = reach.hinge
+                m = (
+                    root
+                    @ T(1.5 * s, ik.SHOULDER, 0)
+                    @ R(1, swivel)
+                    @ R(0, reach.base)
+                    @ T(0, -ik.SHOULDER, 0)
+                )
+            elif mode == "wave" and s == 1:
+                distal = 0.38 * sin(11 * t) * ik.transition(progress)
+            elif mode == "torch" and s == -1:
+                distal = 0.08 * sin(4 * t)
+            elif run:
+                distal = -0.18 * weight
+        if "segments" in h:
+            key = ("wrist" if "Arm" in k else "ankle") + ("_r" if s == 1 else "_l")
+            if key in (flex or {}) and not (grip and "Arm" in k and s == side):
+                distal = flex[key] * pi / 180
         color = "78af75" if mode == "dead" else h.get("color", "ffffff")
         texture = (face, mouth, blink, eyes) if k == "Head" else path + h["texture"]
-        if bend:
-            upper, lower = h["segments"]
+        if bend or distal:
+            upper, lower, tip = h["segments"]
+            p["distalY"].value = ik.DISTAL
             try:
                 p["jointSlope"].value = -joints.seam(bend)
                 draw(upper, m, color, texture)
                 m = m @ R(0, bend)
                 p["jointSlope"].value = joints.seam(bend)
+                p["distalSlope"].value = -joints.seam(distal)
                 draw(lower, m, color, texture)
+                m = m @ T(0, -ik.DISTAL, 0) @ R(0, distal) @ T(0, ik.DISTAL, 0)
+                p["distalSlope"].value = joints.seam(distal)
+                draw(tip, m, color, texture)
             finally:
                 p["jointSlope"].value = 0
+                p["distalSlope"].value = 0
         else:
             draw(h["geo"], m, color, texture)
         if mode == "torch" and k == "Left Arm":

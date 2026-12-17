@@ -6,12 +6,13 @@ from . import graphics as g, world, locations, optics
 from .motion import smooth, gaze
 from .behavior import roll, fragments
 from .timeline import FPS
+from .kinematics import blink_amount, travel, door_pose, stabilized_camera
 
 
 def shoot(b, cast, s, n, j, idx, sets):
     g.t = t = n / FPS
     u = (n - s["start"]) / max(1, s["end"] - s["start"] - 1)
-    h = smooth(u)
+    h = stabilized_camera(u)
     act = s["action"]
     market = b["scene"] == "market"
     rain = b["fx"] == "rain"
@@ -30,6 +31,11 @@ def shoot(b, cast, s, n, j, idx, sets):
     mouth = b["mouth"][j]
 
     def hero(x=0, z=0, yaw=0, face=None, pose="", **kwargs):
+        if pose == "run" and "distance" not in kwargs:
+            kwargs["distance"] = 3
+            z += travel(u) * 3
+            kwargs["waist"] = yaw
+            yaw = 0
         g.kid(
             name,
             x,
@@ -39,8 +45,9 @@ def shoot(b, cast, s, n, j, idx, sets):
             z,
             scale=person["height"],
             mouth=mouth,
-            blink=n % 73 < 3,
+            blink=blink_amount(t, 0.58),
             flex=b.get("flex"),
+            progress=u,
             **kwargs
         )
 
@@ -53,14 +60,14 @@ def shoot(b, cast, s, n, j, idx, sets):
         g.road(h * 1.32)
         hero(1.47, 1, 0.91, "worried", "reach")
     elif act == "chase":
-        z = -4 + 6 * u
+        z = -4 + 6 * travel(u)
         focus = 11
         g.cam(0, 3.35, 11.6 - 2 * h, 0.105 * sin(t * 3), z, 0.02, 0.019)
         stage()
         for model, (x, pz, a) in zip(("dad", "gary", "dex"), s["path"][n - s["start"]]):
             g.kid(model, x, "evil", "dead", a, pz)
         body, head, eyes = gaze(u, -1)
-        hero(-0.81, z, body, "terror", "run", head=head, eyes=eyes, speed=1.05)
+        hero(-0.81, z, 0, "terror", "run", head=head, eyes=eyes, distance=6, waist=body)
     elif act == "turn":
         focus = 18
         g.cam(0, 3.85, 19 - 3 * h, 0.12, -8, 0.02, 0.012)
@@ -84,15 +91,21 @@ def shoot(b, cast, s, n, j, idx, sets):
         g.cam(0, 3.97, 14.4 - h * 3, 0.12 - 0.24 * u, -4, 0.04)
         stage(0.94)
     elif act == "enter":
-        z = -5.8 + 6.5 * u
+        z = -5.8 + 6.5 * travel(u)
         focus = 10
         g.cam(0, 3, 10, 0.16, z, 0.05, 0.022)
         stage(1)
-        hero(0, z, 0, "terror", "run", speed=1 - 0.56 * h)
-    elif act == "shut":
-        g.cam(0, 3.8, 9 - 0.85 * u, -0.12, -5)
-        stage(1 - smooth(u * 1.6))
-        hero(-1, -4.23, pi - 0.41, "shock", "reach")
+        hero(0, z, 0, "terror", "run", distance=6.5)
+    elif (
+        act == "shut"
+        and b["scene"] in ("home", "market", "kitchen", "bedroom", "bathroom")
+    ) or (b.get("door") in ("open", "close") and b["pose"] == "reach"):
+        fraction = travel(j / max(1, len(b["mouth"]) - 1))
+        opening = fraction if b.get("door") == "open" else 1 - fraction
+        x, z, side, target = door_pose(b["scene"], opening, person["height"])
+        g.cam(x + side * 0.75, 3.5, 9 - h, -side * 0.42, z - 0.5)
+        stage(opening)
+        hero(x, z, pi, "shock", "reach", grip=(side, target))
     elif act == "hide" and "หายใจ" in s["caption"]:
         focus = 5
         g.cam(1.53, 3.94, 5.21 - 0.45 * h, -0.23, 0, 0.02)
@@ -172,7 +185,8 @@ def shoot(b, cast, s, n, j, idx, sets):
         )
         stage()
         hero(
-            yaw=body,
+            yaw=0,
+            waist=body,
             face=(
                 "terror"
                 if act == "reveal"

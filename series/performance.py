@@ -187,3 +187,8 @@ def sprint(beat, distance, mark, weight=1, clearance=0.78):
         )
     p.plant(feet)
     return p
+
+
+def sprint_beats(seconds, height):
+    """Contact count at 0.30 seconds per step, up to 12 studs of travel."""
+    return min(5 / height, seconds / 0.30)

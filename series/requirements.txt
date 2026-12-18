@@ -2,3 +2,4 @@
 moderngl>=5.10
 trimesh>=4
 gTTS>=2.5
+soundfile>=0.12.1

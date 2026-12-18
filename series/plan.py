@@ -211,8 +211,10 @@ def plan(text, cast, previous=None):
             "push",
         ):
             raise ValueError("camera")
-        if opts.get("sound", "") not in ("", "knock", "phone", "slam"):
-            raise ValueError("sound")
+        if "sound" in opts:
+            from .soundbank import cues
+
+            cues(opts["sound"])
         fx = opts.get(
             "fx",
             (

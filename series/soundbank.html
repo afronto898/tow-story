@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Town Series • คลังเสียง</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10141b;color:#f6f6f2;font:16px/1.5 system-ui,sans-serif;--lime:#cbf486;--muted:#aab7c9}main{max-width:980px;margin:auto;padding:25px 18px 195px}h1{font-size:clamp(28px,6vw,42px);line-height:1.25;margin:14px 0 5px}header b{font:700 13px monospace;letter-spacing:2px;color:var(--lime)}p{color:var(--muted);margin:0 0 12px}a{color:var(--lime)}.toolbar{display:flex;gap:9px;flex-wrap:wrap;padding:12px 0;background:#10141b;position:sticky;top:0;z-index:1}
+input,select,button,.save{background:#202734;color:#f5f7ff;border:1px solid #384454;border-radius:10px;padding:10px 13px;max-width:100%;font:inherit}input{flex:2;min-width:210px}select{flex:1;min-width:170px}button,.save{cursor:pointer}button:hover,.save:hover{border-color:var(--lime)}
+.row{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid #303642}.row div{flex:1;min-width:0;overflow-wrap:anywhere}.play{border-radius:50%;background:var(--lime);color:#182124;font:bold 15px system-ui;width:44px;height:44px;padding:0;flex-shrink:0}.row.active strong{color:var(--lime)}small{display:block;color:var(--muted);font-size:13px}small a{color:inherit}code{color:#89dfff;user-select:all}.save{text-decoration:none;font-size:13px}#bar,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.player{position:fixed;bottom:0;width:100%;background:#1c222dfd;border-top:1px solid #354352;padding:12px 18px 15px}.player>div{margin:auto;max-width:940px}.player b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-bottom:7px}audio{width:100%;height:40px}footer{padding:18px 0}button:disabled{opacity:.4}#status{color:#f4d78b}#bar button{font-size:14px;padding:7px 11px}#count{color:#afbed3;font-size:14px}button[aria-pressed=true]{background:var(--lime);color:#112524}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #89dfff}
+@media(max-width:530px){.row{gap:10px}.toolbar input{flex-basis:100%}.save{padding:9px 7px}.toolbar{padding-top:6px}header b{font-size:11px}.play{width:40px;height:40px}}
+</style>
+<main>
+<header><b>TOWN SERIES &nbsp;/&nbsp; SFX</b><h1>คลังเสียงเอฟเฟกต์</h1>
+<p id="summary"></p>
+<p>แตะ ▶ เพื่อฟัง หรือแตะรหัสสีฟ้าเพื่อเลือกคำสั่งใส่ในบท</p></header>
+<div class="toolbar"><input id="q" type="search" placeholder="ค้นหา เช่น ซอมบี้ ฝน กุญแจ" aria-label="ค้นหาเสียง"><select id="category" aria-label="เลือกหมวด"><option value="">ทุกหมวด</option></select></div>
+<div id="bar"><span id="count" aria-live="polite"></span><div><button id="picks" aria-pressed="false">เสียงแนะนำ</button> <button id="random">สุ่มฟัง</button></div></div>
+<div id="results"></div><footer><button id="prev">ก่อนหน้า</button><span id="page"></span><button id="next">ถัดไป</button></footer>
+<p>ต้นฉบับจาก OpenGameArt • <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a> • ปรับระดับเสียงและแปลงเป็น MP3 สำหรับตัดต่อ</p>
+</main>
+<div class="player"><div><b id="playing">เลือกเสียงที่อยากฟัง</b><audio controls preload="none" id="audio"></audio><small id="status" role="alert"></small></div></div>
+<script>
+const data=__SOUNDBANK__;
+const get=id=>document.getElementById(id), player=get('audio'), rows=get('results'), q=get('q'), group=get('category'), pick=get('picks');
+const keys=Object.keys(data.clips), aliases=Object.fromEntries(Object.entries(data.aliases).map(([a,b])=>[b,a]));
+get('summary').textContent=keys.length.toLocaleString('th-TH')+' เสียง · '+Object.keys(data.groups).length+' หมวด · ใช้ในงานเชิงพาณิชย์ได้';
+for (const [k,v] of Object.entries(data.groups)) group.add(new Option(v,k));
+const label=k=>aliases[k]||data.clips[k].title;
+const file=k=>data.embedded?.[k]||'sounds/'+data.clips[k].group+'/'+k+'.mp3';
+let offset=0,matches=[],active='',picks=false; const size=36;
+function el(tag,parent,text,cls=''){const x=document.createElement(tag);x.textContent=text;x.className=cls;parent.append(x);return x}
+function status(){for(const b of rows.querySelectorAll('button')){let on=b.dataset.key===active;b.textContent=on&&!player.paused?'Ⅱ':'▶';b.parentElement.classList.toggle('active',on)}}
+function play(k){if(!k)return;if(k===active&&!player.paused){player.pause();return}
+ get('status').textContent='';if(k!==active){active=k;player.src=file(k);get('playing').textContent=label(k)+'  ·  '+k}
+ player.play().catch(e=>{if(e.name!=='AbortError')get('status').textContent='แตกไฟล์ ZIP ก่อนเปิด index.html และเก็บโฟลเดอร์ sounds ไว้ข้างกัน'});}
+for(const e of ['play','pause','ended'])player.addEventListener(e,status);
+function render(){rows.replaceChildren();get('count').textContent=matches.length+' เสียง';
+ for (const k of matches.slice(offset,offset+size)){
+ const d=data.clips[k],row=el('div',rows,'','row'),b=el('button',row,'▶','play');b.dataset.key=k;b.setAttribute('aria-label','ฟัง '+label(k));b.onclick=()=>play(k);
+ const info=el('div',row,'');el('strong',info,label(k));const meta=el('small',info,data.groups[d.group].split(' ')[0]+' · '+d.seconds.toFixed(2)+' วิ · ');
+ const source=el('a',meta,data.sources[d.source]);source.href='https://opengameart.org/content/'+d.source;source.target='_blank';source.rel='noopener';
+ el('code',info,'sound='+k);
+ const save=el('a',row,'MP3 ↓','save');save.href=file(k);save.download=d.group+'-'+k+'.mp3'}
+ if(!matches.length)el('p',rows,'ไม่พบเสียง ลองเปลี่ยนคำค้นหรือเลือกทุกหมวด');
+ get('prev').disabled=offset===0;get('next').disabled=offset+size>=matches.length;get('random').disabled=!matches.length;
+ get('page').textContent=matches.length?'หน้า '+(1+offset/size)+' / '+Math.ceil(matches.length/size):'';status()}
+function filter(){offset=0;const terms=q.value.trim().toLowerCase().split(/\s+/);matches=keys.filter(k=>{
+ const d=data.clips[k];return (!picks||aliases[k])&&(!group.value||group.value===d.group)&&terms.every(t=>[k,label(k),d.title,d.group,data.groups[d.group],d.source,data.sources[d.source]].join(' ').toLowerCase().includes(t))});render()}
+q.oninput=group.onchange=filter;pick.onclick=()=>{picks=!picks;pick.setAttribute('aria-pressed',String(picks));filter()};
+get('random').onclick=()=>play(matches[Math.floor(Math.random()*matches.length)]);
+function turn(n){offset+=n*size;render();document.querySelector('.toolbar').scrollIntoView()}
+get('prev').onclick=()=>turn(-1);get('next').onclick=()=>turn(1);filter()
+</script>
+</html>

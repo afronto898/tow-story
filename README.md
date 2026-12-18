@@ -104,7 +104,9 @@ creators (bundled so the tool works out of the box; use them under Roblox's term
 (CC0) and BigSoundBank (free, don't resell the raw sounds), see `assets/sfx/LICENSES.md`; ground textures are
 ambientCG (CC0); fonts Fredoka and Montserrat are SIL Open Font License. Not affiliated with Roblox.
 
-## Thai cinematic director 6.7.0
+## Thai cinematic director 6.8.0
 See [action and camera notes](series/README.md) for `pose=sprint`, `camera=low`, `camera=follow`, and `camera=push`. Run `python -m series.showreel output/room07` from the repository root for the standalone 60 fps school chase.
 
 See [Town Series](series/README.md) for offline planning, character continuity, custom props and tests.
+
+The [offline sound bank](assets/sfx/LICENSES.md) adds 4,290 CC0 effects across 35 categories. Run `python -m series.soundbank --player output/listen` to build a searchable offline player or use `sound=กุญแจ+เปิดประตู@0.35` in a Thai script.

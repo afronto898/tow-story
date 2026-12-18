@@ -4,6 +4,7 @@ import numpy as np
 import soundfile as sf
 from scipy.signal import resample
 from .acting import lips
+from . import soundbank
 
 RATE = 24000
 from .timeline import FPS
@@ -83,9 +84,27 @@ def score(beat, clip):
         region = a[i : i + len(y)]
         region += y[: len(region)] * 0.12 / max(0.05, abs(y).max())
 
-    if beat["pose"] == "run":
-        for start in np.arange(0, x[-1], 0.31):
-            insert(start, "step_tile_0")
-    if beat.get("sound") == "slam" or beat.get("door") == "close":
+    if beat["pose"] in ("run", "sprint"):
+        # Match the sprint clock in director.sprint_scene and alternate takes.
+        from .performance import sprint_beats
+
+        fast = beat["pose"] == "sprint"
+        length = (len(beat["mouth"]) - 1) / FPS
+        steps = (
+            sprint_beats(length, beat.get("actor_height", 1)) if fast else length / 0.31
+        )
+        surface = {
+            "street": "concrete",
+            "bedroom": "wood",
+            "home": "wood",
+            "warehouse": "concrete",
+        }.get(beat["scene"], "tile")
+        for i in range(int(steps) + 1):
+            start = i * length / max(steps, 1e-9)
+            insert(start, f"step_{surface}_{i%5}")
+    soundbank.layer(a, RATE, beat.get("sound"))
+    if beat.get("sound") == "slam" or (
+        beat.get("door") == "close" and not soundbank.cues(beat.get("sound"))
+    ):
         insert(x[-1] * 0.65, "door_close_0")
     return np.tanh(a)

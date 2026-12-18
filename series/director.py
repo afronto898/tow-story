@@ -11,11 +11,11 @@ from .kinematics import blink_amount, travel, stabilized_camera, door_pose
 def sprint_scene(b, person, j, t, props):
     """Run along a clear centre lane. Use beat time even across subtitle cuts."""
     from . import graphics as g, world, lens, blockcast, decor
-    from .performance import sprint
+    from .performance import sprint, sprint_beats
 
     h = person["height"]
     u = j / max(1, len(b["mouth"]) - 1)
-    beat = u * min(5 / h, (len(b["mouth"]) - 1) / (0.30 * FPS))
+    beat = u * sprint_beats((len(b["mouth"]) - 1) / FPS, h)
     step = 2.4
     p = sprint(beat, step * beat, lambda n: step * n)
     p.z = step * beat * h + (3 if b["scene"] == "bedroom" else 0)

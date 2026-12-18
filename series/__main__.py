@@ -86,6 +86,8 @@ def main():
             v = audio.synth(b["text"], cast[b["who"]], dest / f"{i:03}.mp3", args.tts)
         else:
             raise FileNotFoundError(path)
+        if b["pose"] == "sprint":
+            b["actor_height"] = cast[b["who"]]["height"]
         clips.append(audio.score(b, v))
     timeline = schedule(beats, cast, sets, recorded=True)
     if args.cinema:
